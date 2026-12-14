@@ -1,15 +1,17 @@
 "use strict";
 
 let scriptConfig = {};
+let configFileName = "config.json"; // Local config file (gitignored, not committed). Missing values are filled in with defaults
 
 // ----------------------------------------------------------------------------
 
 let gameIdentifierStrings = {
-	[GAME_GTA_III]: "gta:iii",
-	[GAME_GTA_VC]: "gta:vc",
-	[GAME_GTA_SA]: "gta:sa",
-	[GAME_GTA_IV]: "gta:iv",
-	[10]: "mafia:one",
+	[V_GAME_GTA_III]: "gta:iii",
+	[V_GAME_GTA_VC]: "gta:vc",
+	[V_GAME_GTA_SA]: "gta:sa",
+	[V_GAME_GTA_IV]: "gta:iv",
+	[V_GAME_MAFIA_ONE]: "mafia:one",
+	[V_GAME_MAFIA_TWO]: "mafia:two",
 };
 
 // ----------------------------------------------------------------------------
@@ -20,6 +22,7 @@ let defaultSpawns = {
 	"gta:sa": [[2495.03, -1685.66, 13.51, 0.0, "CJ's House, Grove Street"]],
 	"gta:iv": [[900.94, -506.06, 15.04, 0.0, "Hove Beach Safe House"]],
 	"mafia:one": [[-1981.51, -4.66, 29.37, 0.0, "Freeride Default Spawn"]],
+	"mafia:two": [[-421.75, 479.31, 0.05, 0.0, "Empire Bay Default Spawn"]],
 };
 
 let defaultSkins = {
@@ -28,6 +31,7 @@ let defaultSkins = {
 	"gta:sa": [-1],
 	"gta:iv": [-1],
 	"mafia:one": [-1],
+	"mafia:two": [-1],
 };
 
 let defaultBlockedSkins = {
@@ -36,6 +40,7 @@ let defaultBlockedSkins = {
 	"gta:sa": [],
 	"gta:iv": [0, -1],
 	"mafia:one": [],
+	"mafia:two": [],
 };
 
 // ----------------------------------------------------------------------------
@@ -57,7 +62,7 @@ bindEventHandler("OnResourceStart", thisResource, function (event, resource) {
 // ----------------------------------------------------------------------------
 
 addEventHandler("onPlayerDeathEx", function (event, client) {
-	if (server.game == 5) {
+	if (server.game == V_GAME_GTA_IV) {
 		if (game.ivGamemode != -1 && game.ivGamemode != 33) {
 			return false;
 		}
@@ -111,9 +116,10 @@ function getSkinName(skinId) {
 // ----------------------------------------------------------------------------
 
 addNetworkHandler("OnMapLoaded", function (client, mapName) {
-	if (typeof mapSpawnPoints[mapName] !== "undefined") {
+	let mapKey = String(mapName).toUpperCase();
+	if (typeof mapSpawnPoints[mapKey] !== "undefined") {
 		console.log(`[${thisResource.name}] ${client.name} spawned as ${getSkinName(spawnSkin[server.game])}`);
-		spawnPlayer(client, mapSpawnPoints[server.game], 0.0, spawnSkin[server.game]);
+		spawnPlayer(client, mapSpawnPoints[mapKey], 0.0, spawnSkin[server.game]);
 	} else {
 		console.log(`[${thisResource.name}] ${client.name} spawned as ${getSkinName(spawnSkin[server.game])}`);
 		spawnPlayer(client, spawnPoints[server.game], 0.0, spawnSkin[server.game]);
@@ -130,9 +136,17 @@ function getRandomSpawnPoint() {
 // ----------------------------------------------------------------------------
 
 function loadScriptConfig() {
-	let configFile = loadTextFile("config.json");
-	if (configFile != null) {
-		scriptConfig = JSON.parse(configFile);
+	let configFile = loadTextFile(configFileName);
+	if (configFile == null || configFile == "") {
+		console.log(`[${thisResource.name}] ${configFileName} not found. A new one will be created ...`);
+		scriptConfig = {};
+		return true;
+	}
+
+	scriptConfig = JSON.parse(configFile);
+	if (scriptConfig == null) {
+		console.error(`[${thisResource.name}] Could not parse ${configFileName}. Using defaults instead ...`);
+		scriptConfig = {};
 	}
 
 	return true;
@@ -147,7 +161,7 @@ function saveScriptConfig() {
 		return false;
 	}
 
-	saveTextFile("config.json", configText);
+	saveTextFile(configFileName, configText);
 	console.log(`[${thisResource.name}] Config file saved`);
 }
 
@@ -249,8 +263,13 @@ addCommandHandler("delspawn", function (command, params, client) {
 	}
 
 	let index = scriptConfig.spawns[gameIdentifierStrings[server.game]].findIndex(spawn => spawn.name.toLowerCase().indexOf(params.toLowerCase()) != -1);
+	if (params == "" || index == -1) {
+		messageClient(`Spawn not found! Use /listspawns to see them`, client, COLOUR_RED);
+		return false;
+	}
+
 	let name = scriptConfig.spawns[gameIdentifierStrings[server.game]][index].name;
-	scriptConfig.spawns[gameIdentifierStrings[server.game]].splice(index);
+	scriptConfig.spawns[gameIdentifierStrings[server.game]].splice(index, 1);
 	saveScriptConfig();
 
 	messageClient(`Spawn ${name} deleted`, client, COLOUR_YELLOW);

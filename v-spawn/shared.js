@@ -1,5 +1,20 @@
 // ----------------------------------------------------------------------------
 
+// Games
+const V_GAME_GTA_III = 1;
+const V_GAME_GTA_VC = 2;
+const V_GAME_GTA_SA = 3;
+const V_GAME_GTA_UG = 4;
+const V_GAME_GTA_IV = 5;
+const V_GAME_GTA_IV_EFLC = 6;
+const V_GAME_GTA_V = 50;
+const V_GAME_MAFIA_ONE = 10;
+const V_GAME_MAFIA_TWO = 11;
+const V_GAME_MAFIA_THREE = 12;
+const V_GAME_MAFIA_ONE_DE = 13;
+
+// ----------------------------------------------------------------------------
+
 let gameAnnounceColours = [
 	COLOUR_BLACK,					// Invalid
 	COLOUR_SILVER,					// GTA III
@@ -12,6 +27,7 @@ let gameAnnounceColours = [
 	COLOUR_BLACK,					// Invalid
 	COLOUR_BLACK,					// Invalid
 	COLOUR_RED,						// Mafia 1
+	COLOUR_RED,						// Mafia 2
 ];
 
 // ----------------------------------------------------------------------------
@@ -52,6 +68,13 @@ let mapSpawnPoints = {
 
 // ----------------------------------------------------------------------------
 
+// Mafia 2 only
+let mafiaTwoSpawnPoints = {
+	"freeride": new Vec3(-421.75, 479.31, 0.05),
+};
+
+// ----------------------------------------------------------------------------
+
 function getRandomSkin(gameId) {
 	return skins[gameId][Math.floor(Math.random() * skins[gameId].length)][0];
 }
@@ -59,7 +82,7 @@ function getRandomSkin(gameId) {
 // ----------------------------------------------------------------------------
 
 let skins = {
-	[GAME_GTA_III]: [
+	[V_GAME_GTA_III]: [
 		[0, "Claude", false],
 		[1, "Police Officer", false],
 		[2, "SWAT Officer", false],
@@ -183,7 +206,7 @@ let skins = {
 		[125, "Busker 3", false],
 		[125, "Busker 4", false],
 	],
-	[GAME_GTA_VC]: [
+	[V_GAME_GTA_VC]: [
 		[0, "Tommy Vercetti", false],
 		[1, "Police Officer", false],
 		[2, "SWAT Officer", false],
@@ -372,7 +395,7 @@ let skins = {
 		[186, "Kent Paul", true],
 		[187, "Big Head Taxi Driver", false],
 	],
-	[GAME_GTA_SA]: [
+	[V_GAME_GTA_SA]: [
 		[0, "Carl 'CJ' Johnson", false],
 		[1, "The Truth", true],
 		[2, "Maccer", true],
@@ -674,7 +697,7 @@ let skins = {
 		[312, "Army Guy", true],
 		[313, "Barry 'Big Bear' Thorne (Fat)", true],
 	],
-	[GAME_GTA_IV]: [
+	[V_GAME_GTA_IV]: [
 		[-2020305438, "Male Multiplayer", false],
 		[-641875910, "Female Multiplayer", false],
 		[-1370810922, "MODEL_SUPERLOD", false],
@@ -1021,7 +1044,7 @@ let skins = {
 		[-1139941790, "Tough Guy", true],
 		[809067472, "Male Tourist", true]
 	],
-	[10]: [
+	[V_GAME_MAFIA_ONE]: [
 		["Tommy.i3d", "Tommy Angelo", true],
 		["TommyBOXER.i3d", "Tommy Angelo", true],
 		["TommyCOAT.i3d", "Tommy Angelo", false],
@@ -1319,5 +1342,27 @@ let skins = {
 		["Sarah2LOW.i3d", "Sarah", true],
 		["Serv01.i3d", "Maid", true],
 		["UfoPanak.i3d", "Alien", false]
+	],
+	[V_GAME_MAFIA_TWO]: [
+		["vitarmy", "Vito Scaletta (Army)", true],
+		["vitksl", "Vito Scaletta", true],
+		["vitksl2", "Vito Scaletta", true],
+		["vitnah_t", "Vito Scaletta", true],
+		["vitod1", "Vito Scaletta", true],
+		["vitod1neup", "Vito Scaletta", true],
+		["vitod2", "Vito Scaletta", true],
+		["vitol1", "Vito Scaletta", true],
+		["vitol2", "Vito Scaletta", true],
+		["vitoveral", "Vito Scaletta (Overalls)", true],
+		["vitpra", "Vito Scaletta", true],
+		["vitspo", "Vito Scaletta", true],
+		["vittel", "Vito Scaletta", true],
+		["vitukl", "Vito Scaletta", true],
+		["vitukl_kn", "Vito Scaletta", true],
+		["vitvez", "Vito Scaletta (Prison)", true],
+		["vitvop", "Vito Scaletta", true],
+		["vitvov", "Vito Scaletta", true],
+		["vitvov2i", "Vito Scaletta", true],
+		["vitvov3", "Vito Scaletta", true]
 	],
 };
