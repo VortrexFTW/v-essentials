@@ -2,9 +2,41 @@
 
 // ----------------------------------------------------------------------------
 
+// Games
+const V_GAME_GTA_III = 1;
+const V_GAME_GTA_VC = 2;
+const V_GAME_GTA_SA = 3;
+const V_GAME_GTA_UG = 4;
+const V_GAME_GTA_IV = 5;
+const V_GAME_GTA_IV_EFLC = 6;
+const V_GAME_GTA_V = 50;
+const V_GAME_MAFIA_ONE = 10;
+const V_GAME_MAFIA_TWO = 11;
+const V_GAME_MAFIA_THREE = 12;
+const V_GAME_MAFIA_ONE_DE = 13;
+
+// ----------------------------------------------------------------------------
+
 // DONT TOUCH THIS
 let thisGame = (typeof server == "undefined") ? game.game : server.game;
 let isServer = (typeof server == "undefined") ? false : true;
+
+// ----------------------------------------------------------------------------
+
+// The Mafia clients have no getPeds/getVehicles/getPlayers, so make them from the element lists
+if (!isServer) {
+	// The engine forces strict mode context-wide, so a Function body's "this" is undefined; global code's isn't
+	let globalObject = (0, eval)("this");
+	if (typeof getPeds == "undefined") {
+		globalObject.getPeds = function () { return getElementsByType(ELEMENT_PED); };
+	}
+	if (typeof getVehicles == "undefined") {
+		globalObject.getVehicles = function () { return getElementsByType(ELEMENT_VEHICLE); };
+	}
+	if (typeof getPlayers == "undefined") {
+		globalObject.getPlayers = function () { return getElementsByType(ELEMENT_PLAYER); };
+	}
+}
 
 // ----------------------------------------------------------------------------
 
@@ -41,6 +73,8 @@ class WeaponType {
 		this.name = name;
 		this.hasAmmo = (typeof data.hasAmmo != "undefined") ? data.hasAmmo : true;
 		this.clipAmmo = (typeof data.clipAmmo != "undefined") ? data.clipAmmo : 0;
+		this.isMelee = (typeof data.isMelee != "undefined") ? data.isMelee : false;
+		this.isThrown = (typeof data.isThrown != "undefined") ? data.isThrown : false;
 		// Will probably add things like default ammo, max ammo, etc
 
 		// GTA IV
@@ -387,11 +421,12 @@ let gameLocations = [
 // ----------------------------------------------------------------------------
 
 let gameAnnounceColours = {
-	[GAME_GTA_III]: COLOUR_BLUE,
-	[GAME_GTA_VC]: COLOUR_AQUA,
-	[GAME_GTA_SA]: COLOUR_ORANGE,
-	[GAME_GTA_IV]: COLOUR_SILVER,
-	[10]: COLOUR_YELLOW
+	[V_GAME_GTA_III]: COLOUR_BLUE,
+	[V_GAME_GTA_VC]: COLOUR_AQUA,
+	[V_GAME_GTA_SA]: COLOUR_ORANGE,
+	[V_GAME_GTA_IV]: COLOUR_SILVER,
+	[V_GAME_MAFIA_ONE]: COLOUR_YELLOW,
+	[V_GAME_MAFIA_TWO]: COLOUR_YELLOW
 }
 
 // ----------------------------------------------------------------------------
@@ -1532,6 +1567,9 @@ let gameNames = [
 	"GTA Underground",
 	"GTA IV",
 	"GTA IV: Episodes from Liberty City",
+	"", "", "",
+	"Mafia",
+	"Mafia II",
 ];
 
 // ----------------------------------------------------------------------------
@@ -1690,7 +1728,7 @@ let vehicleModelIdStart = [
 // ----------------------------------------------------------------------------
 
 let vehicles = {
-	[GAME_GTA_III]: [
+	[V_GAME_GTA_III]: [
 		new VehicleType(90, "Landstalker"),
 		new VehicleType(91, "Idaho"),
 		new VehicleType(92, "Stinger"),
@@ -1753,7 +1791,7 @@ let vehicles = {
 		new VehicleType(149, "Toyz Van"),
 		new VehicleType(150, "Ghost", { canBeSpawned: false }),
 	],
-	[GAME_GTA_VC]: [// GTA VC
+	[V_GAME_GTA_VC]: [// GTA VC
 		new VehicleType(130, "Landstalker"),
 		new VehicleType(131, "Idaho"),
 		new VehicleType(132, "Stinger"),
@@ -1862,7 +1900,7 @@ let vehicles = {
 		new VehicleType(235, "Bloodring Banger 2"),
 		new VehicleType(236, "VCPD Cheetah"),
 	],
-	[GAME_GTA_SA]: [ // GTA San Andreas
+	[V_GAME_GTA_SA]: [ // GTA San Andreas
 		new VehicleType(400, "Landstalker"),
 		new VehicleType(401, "Bravura"),
 		new VehicleType(402, "Buffalo"),
@@ -2076,7 +2114,7 @@ let vehicles = {
 		new VehicleType(610, "Farm Plow"),
 		new VehicleType(611, "Utility Trailer"),
 	],
-	[GAME_GTA_IV]: [ // GTA IV
+	[V_GAME_GTA_IV]: [ // GTA IV
 		new VehicleType(1264341792, "Admiral"),
 		new VehicleType(1560980623, "Airtug"),
 		new VehicleType(1171614426, "Ambulance"),
@@ -2236,7 +2274,7 @@ let vehicles = {
 		new VehicleType(-1731432653, "Floater", { ivEpisode: 2 }),
 		new VehicleType(-1205801634, "Blade", { ivEpisode: 2 }),
 	],
-	[10]: [   // Mafia 1 (GAME_MAFIA_ONE define not available on GTAC yet)
+	[V_GAME_MAFIA_ONE]: [   // Mafia 1
 		new VehicleType("fordtTud00.i3d", "Blue Bolt Ace Tudor"),
 		new VehicleType("fordtTud01.i3d", "Dark Blue Bolt Ace Tudor"),
 		new VehicleType("fordtTud02.i3d", "Brown Bolt Ace Tudor"),
@@ -2394,12 +2432,84 @@ let vehicles = {
 		new VehicleType("Bull00.i3d", "Bulldozer"),
 		//new VehicleType("valec.i3d", "Steamroller"),
 		new VehicleType("traktor.i3d", "Tractor"),
+	],
+	[V_GAME_MAFIA_TWO]: [   // Mafia 2
+		new VehicleType("ascot_baileys200_pha", "Ascot Bailey S200"),
+		new VehicleType("berkley_kingfisher_pha", "Berkley Kingfisher"),
+		new VehicleType("fuel_tank", "Fuel Tank Trailer"),
+		new VehicleType("gai_353_military_truck", "GAI 353 Military Truck"),
+		new VehicleType("half_track_pha", "Half Track"),
+		new VehicleType("hank_b", "Hank B"),
+		new VehicleType("hank_fueltank", "Hank Fuel Tanker"),
+		new VehicleType("hot_rod_1", "Hot Rod 1"),
+		new VehicleType("hot_rod_2", "Hot Rod 2"),
+		new VehicleType("hot_rod_3", "Hot Rod 3"),
+		new VehicleType("houston_wasp_pha", "Houston Wasp"),
+		new VehicleType("isw_508", "ISW 508"),
+		new VehicleType("jeep", "Military Jeep"),
+		new VehicleType("jeep_civil", "Civilian Jeep"),
+		new VehicleType("jefferson_futura_pha", "Jefferson Futura"),
+		new VehicleType("jefferson_provincial", "Jefferson Provincial"),
+		new VehicleType("lassiter_69", "Lassiter Series 69"),
+		new VehicleType("lassiter_69_destr", "Lassiter Series 69 (Destroyed)"),
+		new VehicleType("lassiter_75_fmv", "Lassiter Series 75 Hollywood (Cutscene)"),
+		new VehicleType("lassiter_75_pha", "Lassiter Series 75 Hollywood"),
+		new VehicleType("m14china_car", "m14china_car"),
+		new VehicleType("milk_truck", "Milk Truck"),
+		new VehicleType("parry_bus", "Parry Bus"),
+		new VehicleType("parry_prison", "Parry Prison Bus"),
+		new VehicleType("potomac_indian", "Potomac Indian"),
+		new VehicleType("quicksilver_windsor_pha", "Quicksilver Windsor"),
+		new VehicleType("quicksilver_windsor_taxi_pha", "Quicksilver Windsor Taxi"),
+		new VehicleType("shubert_38", "Shubert 38"),
+		new VehicleType("shubert_38_destr", "Shubert 38 (Destroyed)"),
+		new VehicleType("shubert_34", "Shubert 34"),
+		new VehicleType("shubert_armoured", "Shubert Armored Van"),
+		new VehicleType("shubert_beverly", "Shubert Beverly"),
+		new VehicleType("shubert_frigate_pha", "Shubert Frigate"),
+		new VehicleType("shubert_hearse", "Shubert Hearse"),
+		new VehicleType("shubert_panel", "Shubert Panel"),
+		new VehicleType("shubert_panel_m14", "Shubert Panel (Mission)"),
+		new VehicleType("shubert_pickup", "Shubert Pickup"),
+		new VehicleType("shubert_taxi", "Shubert Taxi"),
+		new VehicleType("shubert_truck_cc", "Shubert Truck (CC)"),
+		new VehicleType("shubert_truck_ct", "Shubert Truck (CT)"),
+		new VehicleType("shubert_truck_ct_cigar", "Shubert Truck (Cigarettes)"),
+		new VehicleType("shubert_truck_qd", "Shubert Truck (QD)"),
+		new VehicleType("shubert_truck_sg", "Shubert Truck (Seagift)"),
+		new VehicleType("shubert_truck_sp", "Shubert Truck (SP)"),
+		new VehicleType("sicily_military_truck", "Sicily Military Truck"),
+		new VehicleType("smith_200_pha", "Smith Custom 200"),
+		new VehicleType("smith_200_p_pha", "Smith Custom 200 Police"),
+		new VehicleType("smith_coupe", "Smith Coupe"),
+		new VehicleType("smith_coupe_wreck", "Smith Coupe (Wrecked)"),
+		new VehicleType("smith_mainline_pha", "Smith Mainline"),
+		new VehicleType("smith_stingray_pha", "Smith Thunderbolt"),
+		new VehicleType("smith_truck", "Smith Truck"),
+		new VehicleType("smith_v8", "Smith V8"),
+		new VehicleType("smith_wagon_pha", "Smith Wagon"),
+		new VehicleType("trailer_sg", "Seagift Trailer"),
+		new VehicleType("trailer_car", "Car Trailer"),
+		new VehicleType("ulver_newyorker", "Culver Empire"),
+		new VehicleType("ulver_newyorker_p", "Culver Empire Police Special"),
+		new VehicleType("walker_rocket", "Walker Rocket"),
+		new VehicleType("walter_coupe", "Walter Coupe"),
+		// DLC-only (pc/dlcs/*/sds/cars) - not spawnable until the client loads cars from DLC directories
+		//new VehicleType("chaffeque", "chaffeque"),
+		//new VehicleType("delizia_grandeamerica", "Delizia Grandeamerica"),
+		//new VehicleType("elysium", "elysium"),
+		//new VehicleType("quicksilver_windsor_taxi_deka", "Quicksilver Windsor Taxi (Deka)"),
+		//new VehicleType("roller", "roller"),
+		//new VehicleType("shubert_hearse_nobrakes", "Shubert Hearse (No Brakes)"),
+		//new VehicleType("shubert_truck_qd_closed", "Shubert Truck (QD, Closed)"),
+		//new VehicleType("trautenberg_grande", "Trautenberg Grande"),
+		//new VehicleType("waybar", "waybar"),
 	]
 }
 
 let skins = {
 	/** @type {Array.<SkinType>} */
-	[GAME_GTA_III]: [
+	[V_GAME_GTA_III]: [
 		new SkinType(0, "Claude"),
 		new SkinType(1, "Police Officer"),
 		new SkinType(2, "SWAT Officer"),
@@ -2525,7 +2635,7 @@ let skins = {
 	],
 
 	/** @type {Array.<SkinType>} */
-	[GAME_GTA_VC]: [
+	[V_GAME_GTA_VC]: [
 		new SkinType(0, "Tommy Vercetti"),
 		new SkinType(1, "Police Officer"),
 		new SkinType(2, "SWAT Officer"),
@@ -2716,7 +2826,7 @@ let skins = {
 	],
 
 	/** @type {Array.<SkinType>} */
-	[GAME_GTA_SA]: [
+	[V_GAME_GTA_SA]: [
 		new SkinType(0, "Carl 'CJ' Johnson"),
 		new SkinType(1, "The Truth"),
 		new SkinType(2, "Maccer"),
@@ -3020,7 +3130,7 @@ let skins = {
 	],
 
 	/** @type {Array.<SkinType>} */
-	[GAME_GTA_IV]: [
+	[V_GAME_GTA_IV]: [
 		new SkinType(-2020305438, "Male Multiplayer"),
 		new SkinType(-641875910, "Female Multiplayer"),
 		new SkinType(-1370810922, "MODEL_SUPERLOD"),
@@ -3458,7 +3568,7 @@ let skins = {
 	],
 
 	/** @type {Array.<SkinType>} */
-	[10]: [
+	[V_GAME_MAFIA_ONE]: [
 		new SkinType("Tommy.i3d", "Tommy Angelo"),
 		new SkinType("TommyBOXER.i3d", "Tommy Angelo"),
 		new SkinType("TommyCOAT.i3d", "Tommy Angelo"),
@@ -3756,15 +3866,193 @@ let skins = {
 		new SkinType("Sarah2LOW.i3d", "Sarah"),
 		new SkinType("Serv01.i3d", "Maid"),
 		new SkinType("UfoPanak.i3d", "Alien"),
+	],
+
+	/** @type {Array.<SkinType>} */
+	[V_GAME_MAFIA_TWO]: [
+		new SkinType("vitarmy", "Vito Scaletta (Army)"),
+		new SkinType("vitksl", "Vito Scaletta"),
+		new SkinType("vitksl2", "Vito Scaletta"),
+		new SkinType("vitnah_t", "Vito Scaletta"),
+		new SkinType("vitod1", "Vito Scaletta"),
+		new SkinType("vitod1neup", "Vito Scaletta"),
+		new SkinType("vitod2", "Vito Scaletta"),
+		new SkinType("vitol1", "Vito Scaletta"),
+		new SkinType("vitol2", "Vito Scaletta"),
+		new SkinType("vitoveral", "Vito Scaletta (Overalls)"),
+		new SkinType("vitpra", "Vito Scaletta"),
+		new SkinType("vitspo", "Vito Scaletta"),
+		new SkinType("vittel", "Vito Scaletta"),
+		new SkinType("vitukl", "Vito Scaletta"),
+		new SkinType("vitukl_kn", "Vito Scaletta"),
+		new SkinType("vitvez", "Vito Scaletta (Prison)"),
+		new SkinType("vitvop", "Vito Scaletta"),
+		new SkinType("vitvov", "Vito Scaletta"),
+		new SkinType("vitvov2i", "Vito Scaletta"),
+		new SkinType("vitvov3", "Vito Scaletta"),
+		new SkinType("albert", "Alberto Clemente"),
+		new SkinType("brianc", "Brian O'Neill"),
+		new SkinType("consig", "Leo Galante"),
+		new SkinType("derek", "Derek Pappalardo"),
+		new SkinType("desmond", "Desmond"),
+		new SkinType("joeoblf", "Joe Barbaro"),
+		new SkinType("eddies", "Eddie Scarpa"),
+		new SkinType("franca", "Francesca Scaletta"),
+		new SkinType("frank", "Frank Vinci"),
+		new SkinType("joebryl", "Joe Barbaro"),
+		new SkinType("joeciv", "Joe Barbaro"),
+		new SkinType("joeneup", "Joe Barbaro"),
+		new SkinType("joeobl", "Joe Barbaro"),
+		new SkinType("leospo", "Leo Galante"),
+		new SkinType("steve", "Steve Coyne"),
+		new SkinType("joeruka", "Joe Barbaro"),
+		new SkinType("marty", "Marty Santorelli"),
+		new SkinType("cbarma", "Bartender"),
+		new SkinType("cbarma2", "Bartender"),
+		new SkinType("ccerb1", "Civilian"),
+		new SkinType("ccerb2", "Civilian"),
+		new SkinType("ccerb3", "Civilian"),
+		new SkinType("ccerml", "Civilian"),
+		new SkinType("ccerml2", "Civilian"),
+		new SkinType("ccerml3", "Civilian"),
+		new SkinType("ccermz", "Civilian"),
+		new SkinType("ccerzl", "Civilian"),
+		new SkinType("ccerzl1", "Civilian"),
+		new SkinType("ccinbg1", "Chinese Civilian"),
+		new SkinType("ccinbg2", "Chinese Civilian"),
+		new SkinType("ccinbl", "Chinese Civilian"),
+		new SkinType("ccinga", "Chinese Gangster"),
+		new SkinType("ccinga2", "Chinese Gangster"),
+		new SkinType("ccinku", "Chinese Civilian"),
+		new SkinType("ccinml", "Chinese Civilian"),
+		new SkinType("ccinri", "Chinese Civilian"),
+		new SkinType("ccinzl", "Chinese Civilian"),
+		new SkinType("ccinzl2", "Chinese Civilian"),
+		new SkinType("ccinzz", "Chinese Civilian"),
+		new SkinType("ccinzz2", "Chinese Civilian"),
+		new SkinType("ccisni", "Civilian"),
+		new SkinType("ccisni2", "Civilian"),
+		new SkinType("cdel1", "Worker"),
+		new SkinType("cdel2", "Worker"),
+		new SkinType("cdel3", "Worker"),
+		new SkinType("cdel4", "Worker"),
+		new SkinType("cdel5", "Worker"),
+		new SkinType("cdelje", "Worker"),
+		new SkinType("cdete2", "Detective"),
+		new SkinType("cdetek", "Detective"),
+		new SkinType("cerzz", "Civilian"),
+		new SkinType("cfetak1", "Junkie"),
+		new SkinType("cfetak2", "Junkie"),
+		new SkinType("cguard1", "Guard"),
+		new SkinType("cguard2", "Guard"),
+		new SkinType("chlid1", "Guard"),
+		new SkinType("chlid2", "Guard"),
+		new SkinType("chudrz", "Maintenance Worker"),
+		new SkinType("chudrz2", "Maintenance Worker"),
+		new SkinType("chudrz3", "Maintenance Worker"),
+		new SkinType("cinfge", "Civilian"),
+		new SkinType("cirand", "Irish Civilian"),
+		new SkinType("cirga1", "Irish Gangster"),
+		new SkinType("cirga2", "Irish Gangster"),
+		new SkinType("cirinf", "Irish Civilian"),
+		new SkinType("cirjoh", "Irish Civilian"),
+		new SkinType("cirpat", "Irish Civilian"),
+		new SkinType("cirsea", "Irish Civilian"),
+		new SkinType("citant", "Italian Civilian"),
+		new SkinType("citga1c", "Clemente Gangster"),
+		new SkinType("citga1f", "Falcone Gangster"),
+		new SkinType("citga1v", "Vinci Gangster"),
+		new SkinType("citga2c", "Clemente Gangster"),
+		new SkinType("citga2f", "Falcone Gangster"),
+		new SkinType("citga2v", "Vinci Gangster"),
+		new SkinType("citga3c", "Clemente Gangster"),
+		new SkinType("citga3f", "Falcone Gangster"),
+		new SkinType("citga3v", "Vinci Gangster"),
+		new SkinType("citga4c", "Clemente Gangster"),
+		new SkinType("citga4f", "Falcone Gangster"),
+		new SkinType("citga4v", "Vinci Gangster"),
+		new SkinType("citga5v", "Vinci Gangster"),
+		new SkinType("citga8", "Italian Gangster"),
+		new SkinType("citga9", "Italian Gangster"),
+		new SkinType("citga10c", "Clemente Gangster"),
+		new SkinType("citga11f", "Falcone Gangster"),
+		new SkinType("citga12f", "Falcone Gangster"),
+		new SkinType("citga13c", "Clemente Gangster"),
+		new SkinType("citkas", "Italian Civilian"),
+		new SkinType("citklav", "Italian Civilian"),
+		new SkinType("citseb", "Italian Civilian"),
+		new SkinType("citukl", "Italian Civilian"),
+		new SkinType("citvov1", "Italian Civilian"),
+		new SkinType("citvov2", "Italian Civilian"),
+		new SkinType("citzst", "Italian Civilian"),
+		new SkinType("cjoan", "Civilian"),
+		new SkinType("cmesmz", "Civilian"),
+		new SkinType("cmeszl", "Civilian"),
+		new SkinType("cmeszl2", "Civilian"),
+		new SkinType("cmeszz", "Civilian"),
+		new SkinType("cmeszz2", "Civilian"),
+		new SkinType("cmeszz3", "Civilian"),
+		new SkinType("cmot1", "Civilian"),
+		new SkinType("cmot2", "Civilian"),
+		new SkinType("cmot3", "Civilian"),
+		new SkinType("cmot4", "Civilian"),
+		new SkinType("cmotbo", "Civilian"),
+		new SkinType("cmrtvl", "Corpse"),
+		new SkinType("cpr1ce", "Civilian"),
+		new SkinType("cpr2st", "Civilian"),
+		new SkinType("cpr3zm", "Civilian"),
+		new SkinType("cpr4", "Civilian"),
+		new SkinType("cpr5", "Civilian"),
+		new SkinType("cpr7", "Civilian"),
+		new SkinType("cpros1l", "Prostitute"),
+		new SkinType("cpros1n_low", "Prostitute"),
+		new SkinType("cpros1z", "Prostitute"),
+		new SkinType("cpros2l", "Prostitute"),
+		new SkinType("cpros2z", "Prostitute"),
+		new SkinType("cpros3l", "Prostitute"),
+		new SkinType("cpros3z", "Prostitute"),
+		new SkinType("cpros6l", "Prostitute"),
+		new SkinType("cpros6z", "Prostitute"),
+		new SkinType("cpump1", "Gas Station Attendant"),
+		new SkinType("csicde", "Sicilian Civilian"),
+		new SkinType("csicde2", "Sicilian Civilian"),
+		new SkinType("csicde3", "Sicilian Civilian"),
+		new SkinType("csicmu", "Sicilian Civilian"),
+		new SkinType("csicmu3", "Sicilian Civilian"),
+		new SkinType("csicze", "Sicilian Civilian"),
+		new SkinType("csicze2", "Sicilian Civilian"),
+		new SkinType("csicze3", "Sicilian Civilian"),
+		new SkinType("csomra", "Homeless Man"),
+		new SkinType("csomra2", "Homeless Man"),
+		new SkinType("cvez1", "Prisoner"),
+		new SkinType("cvez2", "Prisoner"),
+		new SkinType("cvez3", "Prisoner"),
+		new SkinType("cvez4", "Prisoner"),
+		new SkinType("cvez5", "Prisoner"),
+		new SkinType("cvez6", "Prisoner"),
+		new SkinType("cvez7", "Prisoner"),
+		new SkinType("cvezci1", "Prisoner"),
+		new SkinType("cvezci2", "Prisoner"),
+		new SkinType("cvezci3", "Prisoner"),
+		new SkinType("cvezedv", "Prisoner"),
+		new SkinType("cvezga1", "Prisoner"),
+		new SkinType("cvezga2", "Prisoner"),
+		new SkinType("cvezjim", "Prisoner"),
+		new SkinType("cvezjon", "Prisoner"),
+		new SkinType("cvezvin", "Prisoner"),
+		new SkinType("driver", "Driver"),
+		new SkinType("/sds/police_char/m11police", "Police Officer"),
+		new SkinType("/sds/police_char/m14china_pol", "Police Officer"),
+		new SkinType("/sds/police_char/police_char", "Police Officer"),
 	]
 }
 
 // ----------------------------------------------------------------------------
 
 let weapons = {
-	[GAME_GTA_III]: [ // GTA III
-		new WeaponType(0, "Fist", { hasAmmo: false }),
-		new WeaponType(1, "Bat", { hasAmmo: false }),
+	[V_GAME_GTA_III]: [ // GTA III
+		new WeaponType(0, "Fist", { hasAmmo: false, isMelee: true }),
+		new WeaponType(1, "Bat", { hasAmmo: false, isMelee: true }),
 		new WeaponType(2, "Pistol"),
 		new WeaponType(3, "Uzi"),
 		new WeaponType(4, "Shotgun"),
@@ -3775,8 +4063,9 @@ let weapons = {
 		new WeaponType(9, "Flamethrower"),
 		new WeaponType(10, "Molotov", { isThrown: true }),
 		new WeaponType(11, "Grenade", { isThrown: true }),
+		new WeaponType(12, "Detonator", { hasAmmo: false }),
 	],
-	[GAME_GTA_VC]: [ // GTA VC
+	[V_GAME_GTA_VC]: [ // GTA VC
 		new WeaponType(0, "Fist", { hasAmmo: false, isMelee: true }),
 		new WeaponType(1, "Brass Knuckles", { hasAmmo: false, isMelee: true }),
 		new WeaponType(2, "Screwdriver", { hasAmmo: false, isMelee: true }),
@@ -3812,7 +4101,7 @@ let weapons = {
 		new WeaponType(32, "M60"),
 		new WeaponType(33, "Minigun"),
 	],
-	[GAME_GTA_SA]: [ // GTA San Andreas
+	[V_GAME_GTA_SA]: [ // GTA San Andreas
 		new WeaponType(0, "Fist", { hasAmmo: false, isMelee: true }),
 		new WeaponType(1, "Brass Knuckles", { hasAmmo: false, isMelee: true }),
 		new WeaponType(2, "Golf Club", { hasAmmo: false, isMelee: true }),
@@ -3861,7 +4150,7 @@ let weapons = {
 		new WeaponType(48, "Jetpack", { hasAmmo: false }),
 		new WeaponType(49, "Skateboard", { hasAmmo: false }),
 	],
-	[GAME_GTA_IV]: [ // GTA IV
+	[V_GAME_GTA_IV]: [ // GTA IV
 		new WeaponType(0, "Fist", { hasAmmo: false, isMelee: true }),
 		new WeaponType(1, "Bat", { hasAmmo: false, isMelee: true }),
 		new WeaponType(2, "Pool Cue", { hasAmmo: false, isMelee: true }),
@@ -3883,33 +4172,33 @@ let weapons = {
 		new WeaponType(18, "RPG"),
 		new WeaponType(19, "Flamethrower"),
 		new WeaponType(20, "Minigun"),
-		new WeaponType(21, "EFLC Weapon 1"),
-		new WeaponType(22, "EFLC Weapon 2"),
-		new WeaponType(23, "EFLC Weapon 3"),
-		new WeaponType(24, "EFLC Weapon 4"),
-		new WeaponType(25, "EFLC Weapon 5"),
-		new WeaponType(26, "EFLC Weapon 6"),
-		new WeaponType(27, "EFLC Weapon 7"),
-		new WeaponType(28, "EFLC Weapon 8"),
-		new WeaponType(29, "EFLC Weapon 9"),
-		new WeaponType(30, "EFLC Weapon 10"),
-		new WeaponType(31, "EFLC Weapon 11"),
-		new WeaponType(32, "EFLC Weapon 12"),
-		new WeaponType(33, "EFLC Weapon 13"),
-		new WeaponType(34, "EFLC Weapon 14"),
-		new WeaponType(35, "EFLC Weapon 15"),
-		new WeaponType(36, "EFLC Weapon 16"),
-		new WeaponType(37, "EFLC Weapon 17"),
-		new WeaponType(38, "EFLC Weapon 18"),
-		new WeaponType(39, "EFLC Weapon 19"),
-		new WeaponType(40, "EFLC Weapon 20"),
-		new WeaponType(41, "EFLC Weapon 21"),
-		new WeaponType(42, "EFLC Weapon 22"),
-		new WeaponType(43, "EFLC Weapon 23"),
-		new WeaponType(44, "EFLC Weapon 24"),
+		new WeaponType(21, "Grenade Launcher", { clipAmmo: 1 }), // TLAD + TBoGT
+		new WeaponType(22, "Sweeper Shotgun", { clipAmmo: 8, ivEpisode: 1 }),
+		new WeaponType(23, "UNUSED"),
+		new WeaponType(24, "Pool Cue (Broken)", { hasAmmo: false, isMelee: true, ivEpisode: 1 }),
+		new WeaponType(25, "Launcher Grenade", { isThrown: true }), // TLAD + TBoGT
+		new WeaponType(26, "Sawn-off Shotgun", { clipAmmo: 2, ivEpisode: 1 }),
+		new WeaponType(27, "CZ75 Auto Pistol", { clipAmmo: 17, ivEpisode: 1 }),
+		new WeaponType(28, "Pipe Bomb", { isThrown: true, ivEpisode: 1 }),
+		new WeaponType(29, ".44 Automag", { clipAmmo: 8, ivEpisode: 2 }),
+		new WeaponType(30, "Explosive AA-12", { clipAmmo: 20, ivEpisode: 2 }),
+		new WeaponType(31, "AA-12", { clipAmmo: 20, ivEpisode: 2 }),
+		new WeaponType(32, "P90", { clipAmmo: 50, ivEpisode: 2 }),
+		new WeaponType(33, "Gold Uzi", { clipAmmo: 30, ivEpisode: 2 }),
+		new WeaponType(34, "M249", { clipAmmo: 200, ivEpisode: 2 }),
+		new WeaponType(35, "DSR-1 Sniper", { clipAmmo: 10, ivEpisode: 2 }),
+		new WeaponType(36, "Sticky Bomb", { isThrown: true, ivEpisode: 2 }),
+		new WeaponType(37, "Buzzard Rocket Launcher", { ivEpisode: 2 }),
+		new WeaponType(38, "Buzzard Rocket", { ivEpisode: 2 }),
+		new WeaponType(39, "Buzzard Minigun", { ivEpisode: 2 }),
+		new WeaponType(40, "APC Cannon", { ivEpisode: 2 }),
+		new WeaponType(41, "Parachute", { hasAmmo: false, ivEpisode: 2 }),
+		new WeaponType(42, "UNUSED"),
+		new WeaponType(43, "UNUSED"),
+		new WeaponType(44, "UNUSED"),
 		new WeaponType(45, "Camera"),
 	],
-	[10]: [	// Mafia 1
+	[V_GAME_MAFIA_ONE]: [	// Mafia 1
 		new WeaponType(2, "Knuckle Duster", { hasAmmo: false, isMelee: true }),
 		new WeaponType(3, "Knife", { hasAmmo: false, isMelee: true }),
 		new WeaponType(4, "Baseball Bat", { hasAmmo: false, isMelee: true }),
@@ -3931,6 +4220,24 @@ let weapons = {
 		new WeaponType(29, "Bottle", { hasAmmo: false }),
 		new WeaponType(31, "Sword", { hasAmmo: false }),
 		new WeaponType(32, "Dogs Head", { hasAmmo: false }),
+	],
+	[V_GAME_MAFIA_TWO]: [	// Mafia 2
+		new WeaponType(2, "Model 12 Revolver", { clipAmmo: 6 }),
+		new WeaponType(3, "Mauser C96", { clipAmmo: 10 }),
+		new WeaponType(4, "Colt M1911A1", { clipAmmo: 7 }),
+		new WeaponType(5, "Colt M1911 Special", { clipAmmo: 7 }),
+		new WeaponType(6, "Model 19 Revolver", { clipAmmo: 6 }),
+		new WeaponType(7, "MK2 Frag Grenade", { hasAmmo: false, isThrown: true }),
+		new WeaponType(8, "Remington Model 870", { clipAmmo: 8 }),
+		new WeaponType(9, "M3 Grease Gun", { clipAmmo: 30 }),
+		new WeaponType(10, "MP40", { clipAmmo: 32 }),
+		new WeaponType(11, "Thompson 1928", { clipAmmo: 50 }),
+		new WeaponType(12, "M1A1 Thompson", { clipAmmo: 30 }),
+		new WeaponType(13, "Beretta Model 38A", { clipAmmo: 30 }),
+		new WeaponType(14, "MG42", { clipAmmo: 50 }),
+		new WeaponType(15, "M1 Garand", { clipAmmo: 8 }),
+		new WeaponType(17, "Kar98k", { clipAmmo: 5 }),
+		new WeaponType(21, "Molotov Cocktail", { hasAmmo: false, isThrown: true }),
 	]
 }
 
@@ -4759,7 +5066,7 @@ function getPosInFrontOfPos(pos, angle, distance) {
 	let y = pos.y;
 	let z = pos.z;
 
-	if (thisGame != 10) {
+	if (thisGame != V_GAME_MAFIA_ONE) {
 		x = (pos.x + ((Math.cos(angle + (Math.PI / 2))) * distance));
 		y = (pos.y + ((Math.sin(angle + (Math.PI / 2))) * distance));
 	} else {
@@ -4777,7 +5084,7 @@ function getPosBehindPos(pos, angle, distance) {
 	let y = pos.y;
 	let z = pos.z;
 
-	if (thisGame != 10) {
+	if (thisGame != V_GAME_MAFIA_ONE) {
 		x = (pos.x + ((Math.cos(-angle + (Math.PI / 2))) * distance));
 		y = (pos.y + ((Math.sin(-angle + (Math.PI / 2))) * distance));
 	} else {
@@ -4793,8 +5100,8 @@ function getPosBehindPos(pos, angle, distance) {
 function getPosAbovePos(pos, distance) {
 	return new Vec3(
 		pos.x, 
-		(thisGame == 10) ? pos.y + distance : pos.y, 
-		(thisGame == 10) ? pos.z + distance : pos.z
+		(thisGame == V_GAME_MAFIA_ONE) ? pos.y + distance : pos.y, 
+		(thisGame == V_GAME_MAFIA_ONE) ? pos.z + distance : pos.z
 	);
 }
 
@@ -4803,8 +5110,8 @@ function getPosAbovePos(pos, distance) {
 function getPosBelowPos(pos, distance) {
 	return new Vec3(
 		pos.x, 
-		(thisGame == 10) ? pos.y - distance : pos.y, 
-		(thisGame == 10) ? pos.z - distance : pos.z
+		(thisGame == V_GAME_MAFIA_ONE) ? pos.y - distance : pos.y, 
+		(thisGame == V_GAME_MAFIA_ONE) ? pos.z - distance : pos.z
 	);
 }
 
@@ -5409,11 +5716,9 @@ function getProperCivilianPossessionText(params = "") {
 					}
 				}
 			} else {
-				if (typeof vehicles[Number(params)] != "undefined") {
-					return "The ID " + params;
-				}
+				return "The ID " + params;
 			}
-			return [];
+			return "";
 	}
 }
 

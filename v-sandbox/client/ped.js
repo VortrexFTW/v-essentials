@@ -46,7 +46,7 @@ function updateCivilianMovement(civilian) {
 					civilian.walkTo(civilian.position);
 				} else {
 					if (following.position.distance(civilian.position) > civilianFollowRunDistance[game.game]) {
-						if (game.game >= GAME_GTA_VC) {
+						if (game.game >= V_GAME_GTA_VC) {
 							if (following.position.distance(civilian.position) > civilianFollowSprintDistance[game.game]) {
 								civilian.sprintTo(following.position);
 							} else {
@@ -105,6 +105,11 @@ addCommandHandler("ped", function (cmdName, params) {
 	let splitParams = params.split(" ");
 	let skin = getSkinFromParams(params, game.game);
 	let position = getPosInFrontOfPos(localPlayer.position, localPlayer.heading, 10.0);
+
+	if (skin == null) {
+		message("That skin is invalid!", errorMessageColour);
+		return false;
+	}
 	let heading = localPlayer.heading;
 
 	// Make sure there aren't too many other peds nearby
@@ -114,7 +119,7 @@ addCommandHandler("ped", function (cmdName, params) {
 	//}
 
 	if (isConnected) {
-		if (game.game == GAME_GTA_IV) {
+		if (game.game == V_GAME_GTA_IV) {
 			let tempCiv = false;
 
 			natives.requestModel(skin.model);
@@ -137,7 +142,7 @@ addCommandHandler("ped", function (cmdName, params) {
 			triggerNetworkEvent("sb.c.add", skin.model, position, heading);
 		}
 	} else {
-		if (game.game == GAME_GTA_IV) {
+		if (game.game == V_GAME_GTA_IV) {
 			let tempCiv = false;
 
 			natives.requestModel(skin.model);
@@ -156,6 +161,8 @@ addCommandHandler("ped", function (cmdName, params) {
 
 			natives.setCharAsMissionChar(tempCiv, true);
 			natives.setCharStayInCarWhenJacked(tempCiv, true);
+		} else if (game.game == V_GAME_MAFIA_ONE || game.game == V_GAME_MAFIA_TWO) {
+			game.createPed(skin.model, position, heading);
 		}
 	}
 
@@ -168,6 +175,11 @@ addCommandHandler("ped", function (cmdName, params) {
 // ----------------------------------------------------------------------------
 
 addCommandHandler("pedline", function (cmdName, params) {
+	if (thisGame == V_GAME_MAFIA_TWO) {
+		message(`The /${cmdName} command is not available on this game!`, errorMessageColour);
+		return false;
+	}
+
 	if (isParamsInvalid(params)) {
 		message(`Command: /${cmdName} <skin id> <amount> [gap]`, syntaxMessageColour);
 		return false;
@@ -191,7 +203,7 @@ addCommandHandler("pedline", function (cmdName, params) {
 			let position = getPosInFrontOfPos(localPlayer.position, localPlayer.heading, i * gap);
 			let heading = localPlayer.heading;
 
-			if (game.game == GAME_GTA_IV) {
+			if (game.game == V_GAME_GTA_IV) {
 				let tempCiv = false;
 
 				natives.requestModel(skin.model);
@@ -233,6 +245,11 @@ addCommandHandler("pedline", function (cmdName, params) {
 // ----------------------------------------------------------------------------
 
 addCommandHandler("pedgrid", function (cmdName, params) {
+	if (thisGame == V_GAME_MAFIA_TWO) {
+		message(`The /${cmdName} command is not available on this game!`, errorMessageColour);
+		return false;
+	}
+
 	if (isParamsInvalid(params)) {
 		message(`Command: /${cmdName} <skin id> <columns> <rows> [column gap] [row gap]`, syntaxMessageColour);
 		return false;
@@ -253,7 +270,7 @@ addCommandHandler("pedgrid", function (cmdName, params) {
 				let position = getPosInFrontOfPos(getPosToRightOfPos(localPlayer.position, localPlayer.heading, k * rowGap), localPlayer.heading, i * colGap);
 				let heading = localPlayer.heading;
 
-				if (game.game == GAME_GTA_IV) {
+				if (game.game == V_GAME_GTA_IV) {
 					let tempCiv = false;
 
 					natives.requestModel(skin.model);
@@ -308,7 +325,7 @@ addCommandHandler("ped_wander", function (cmdName, params) {
 	let civilians = getCiviliansFromParams(splitParams[0]);
 	let wanderPath = Number(splitParams[1]) || 0;
 
-	let outputText = "";
+	let outputText = ``;
 
 	if (civilians.length == 0) {
 		message("No peds found!", errorMessageColour);
@@ -326,7 +343,7 @@ addCommandHandler("ped_wander", function (cmdName, params) {
 	if (civilians.length > 1) {
 		outputText = `set ${civilians.length} civilians to wander on path ${wanderPath} (using /${cmdName.toLowerCase()})`;
 	} else {
-		outputText = `set ${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ${getSkinFromParams(civilians[0].skin).name} to wander on path ${wanderPath} (using /${cmdName.toLowerCase()})`;
+		outputText = `set ${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ${(getSkinFromParams(String(civilians[0].skin), game.game) || { name: String(civilians[0].skin) }).name} to wander on path ${wanderPath} (using /${cmdName.toLowerCase()})`;
 	}
 	outputSandboxMessage(outputText);
 	return true;
@@ -344,7 +361,7 @@ addCommandHandler("ped_delete", function (cmdName, params) {
 
 	let civilians = getCiviliansFromParams(splitParams[0]);
 
-	let outputText = "";
+	let outputText = ``;
 
 	if (civilians.length == 0) {
 		message("No peds found!", errorMessageColour);
@@ -362,7 +379,7 @@ addCommandHandler("ped_delete", function (cmdName, params) {
 	if (civilians.length > 1) {
 		outputText = `deleted ${civilians.length} peds.`;
 	} else {
-		outputText = `deleted a ${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ${getSkinFromParams(civilians[0].skin).name} ped (using /${cmdName.toLowerCase()})`;
+		outputText = `deleted a ${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ${(getSkinFromParams(String(civilians[0].skin), game.game) || { name: String(civilians[0].skin) }).name} ped (using /${cmdName.toLowerCase()})`;
 	}
 
 	outputSandboxMessage(outputText);
@@ -398,7 +415,7 @@ addCommandHandler("ped_stay", function (cmdName, params) {
 	if (civilians.length > 1) {
 		outputText = `set ${civilians.length} civilians to ${(stayState) ? "stay in the same place" : " not stay in the same place"} (using /${cmdName.toLowerCase()})`;
 	} else {
-		outputText = `set ${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ${getSkinFromParams(civilians[0].skin).name} to ${(stayState) ? "stay in the same place" : " not stay in the same place"} (using /${cmdName.toLowerCase()})`;
+		outputText = `set ${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ${(getSkinFromParams(String(civilians[0].skin), game.game) || { name: String(civilians[0].skin) }).name} to ${(stayState) ? "stay in the same place" : " not stay in the same place"} (using /${cmdName.toLowerCase()})`;
 	}
 
 	outputSandboxMessage(outputText);
@@ -425,7 +442,7 @@ addCommandHandler("ped_stamina", function (cmdName, params) {
 	let civilians = getCiviliansFromParams(splitParams[0]);
 	let stamina = Number(splitParams[1]);
 
-	let outputText = "";
+	let outputText = ``;
 
 	if (civilians.length == 0) {
 		message("No peds found!", errorMessageColour);
@@ -443,7 +460,7 @@ addCommandHandler("ped_stamina", function (cmdName, params) {
 	if (civilians.length > 1) {
 		outputText = `set ${civilians.length} civilians stamina to ${stamina} (using /${cmdName.toLowerCase()})`;
 	} else {
-		outputText = `set ${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ${getSkinFromParams(civilians[0].skin).name} stamina to ${stamina} (using /${cmdName.toLowerCase()})`;
+		outputText = `set ${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ${(getSkinFromParams(String(civilians[0].skin), game.game) || { name: String(civilians[0].skin) }).name} stamina to ${stamina} (using /${cmdName.toLowerCase()})`;
 	}
 
 	outputSandboxMessage(outputText);
@@ -464,7 +481,7 @@ addCommandHandler("ped_enterveh", function (cmdName, params) {
 	let vehicles = getVehiclesFromParams(splitParams[1]);
 	let driver = Number(splitParams[1]) || 1;
 
-	let outputText = "";
+	let outputText = ``;
 
 	if (civilians.length == 0) {
 		message("No peds found!", errorMessageColour);
@@ -487,7 +504,7 @@ addCommandHandler("ped_enterveh", function (cmdName, params) {
 	if (civilians.length > 1) {
 		outputText = `set ${civilians.length} peds to enter ${getProperVehiclePossessionText(splitParams[1])} ${getVehicleNameFromModelId(vehicles[0].modelIndex)} (using /${cmdName.toLowerCase()})`;
 	} else {
-		outputText = `set ${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ${getSkinFromParams(civilians[0].skin).name} ped to enter ${getProperVehiclePossessionText(splitParams[1])} ${getVehicleNameFromModelId(vehicles[0].modelIndex)} (using /${cmdName.toLowerCase()})`;
+		outputText = `set ${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ${(getSkinFromParams(String(civilians[0].skin), game.game) || { name: String(civilians[0].skin) }).name} ped to enter ${getProperVehiclePossessionText(splitParams[1])} ${getVehicleNameFromModelId(vehicles[0].modelIndex)} (using /${cmdName.toLowerCase()})`;
 	}
 
 	outputSandboxMessage(outputText);
@@ -508,7 +525,7 @@ addCommandHandler("ped_lookatveh", function (cmdName, params) {
 	let vehicles = getVehiclesFromParams(splitParams[1]);
 	let duration = Number(splitParams[1]) || 5000;
 
-	let outputText = "";
+	let outputText = ``;
 
 	if (civilians.length == 0) {
 		message("No peds found!", errorMessageColour);
@@ -521,7 +538,7 @@ addCommandHandler("ped_lookatveh", function (cmdName, params) {
 	}
 
 	if (isConnected) {
-		triggerNetworkEvent("sb.c.lookat", getPedsIdsArray(civilians), vehicles[0].position.x, vehicles[0].position.y, vehicles[0].position.z, duration);
+		triggerNetworkEvent("sb.c.lookat", getPedsIdsArray(civilians), vehicles[0].position, duration);
 	} else {
 		civilians.forEach(function (civilian) {
 			civilian.lookAt(vehicles[0].position, duration);
@@ -531,7 +548,7 @@ addCommandHandler("ped_lookatveh", function (cmdName, params) {
 	if (civilians.length > 1) {
 		outputText = `set ${civilians.length} peds to look at ${getProperVehiclePossessionText(splitParams[1])} ${getVehicleNameFromModelId(vehicles[0].modelIndex)} (using /${cmdName.toLowerCase()})`;
 	} else {
-		outputText = `set ${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ${getSkinFromParams(civilians[0].skin).name} ped to look at ${getProperVehiclePossessionText(splitParams[1])} ${getVehicleNameFromModelId(vehicles[0].modelIndex)} (using /${cmdName.toLowerCase()})`;
+		outputText = `set ${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ${(getSkinFromParams(String(civilians[0].skin), game.game) || { name: String(civilians[0].skin) }).name} ped to look at ${getProperVehiclePossessionText(splitParams[1])} ${getVehicleNameFromModelId(vehicles[0].modelIndex)} (using /${cmdName.toLowerCase()})`;
 	}
 
 	outputSandboxMessage(outputText);
@@ -550,7 +567,7 @@ addCommandHandler("ped_exitveh", function (cmdName, params) {
 
 	let civilians = getCiviliansFromParams(splitParams[0]);
 
-	let outputText = "";
+	let outputText = ``;
 
 	if (civilians.length == 0) {
 		message("No peds found!", errorMessageColour);
@@ -558,7 +575,7 @@ addCommandHandler("ped_exitveh", function (cmdName, params) {
 	}
 
 	if (isConnected) {
-		triggerNetworkEvent("sb.c.exitveh", civilians);
+		triggerNetworkEvent("sb.c.exitveh", getPedsIdsArray(civilians));
 	} else {
 		civilians.forEach(function (civilian) {
 			setCivilianStamina(civilian, stamina);
@@ -568,7 +585,7 @@ addCommandHandler("ped_exitveh", function (cmdName, params) {
 	if (civilians.length > 1) {
 		outputText = `set ${civilians.length} peds to exit their vehicle (using /${cmdName.toLowerCase()})`;
 	} else {
-		outputText = `set ${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ${getSkinFromParams(civilians[0].skin).name} ped to exit its vehicle (using /${cmdName.toLowerCase()})`;
+		outputText = `set ${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ${(getSkinFromParams(String(civilians[0].skin), game.game) || { name: String(civilians[0].skin) }).name} ped to exit its vehicle (using /${cmdName.toLowerCase()})`;
 	}
 
 	outputSandboxMessage(outputText);
@@ -578,7 +595,12 @@ addCommandHandler("ped_exitveh", function (cmdName, params) {
 // ----------------------------------------------------------------------------
 
 addCommandHandler("ped_staminadur", function (cmdName, params) {
-	if (game.game == GAME_GTA_III) {
+	if (thisGame == V_GAME_MAFIA_TWO) {
+		message(`The /${cmdName} command is not available on this game!`, errorMessageColour);
+		return false;
+	}
+
+	if (game.game == V_GAME_GTA_III) {
 		message("Ped stamina does not work on GTA 3!", errorMessageColour);
 		return false;
 	}
@@ -600,7 +622,7 @@ addCommandHandler("ped_staminadur", function (cmdName, params) {
 	let civilians = getCiviliansFromParams(splitParams[0]);
 	let staminaDuration = Number(splitParams[1]);
 
-	let outputText = "";
+	let outputText = ``;
 
 	if (civilians.length == 0) {
 		message("No peds found!", errorMessageColour);
@@ -608,7 +630,7 @@ addCommandHandler("ped_staminadur", function (cmdName, params) {
 	}
 
 	if (isConnected) {
-		triggerNetworkEvent("sb.c.stamina", getPedsIdsArray(civilians), staminaDuration);
+		triggerNetworkEvent("sb.c.staminadur", getPedsIdsArray(civilians), staminaDuration);
 	} else {
 		civilians.forEach(function (civilian) {
 			civilian.staminaDuration = staminaDuration;
@@ -618,7 +640,7 @@ addCommandHandler("ped_staminadur", function (cmdName, params) {
 	if (civilians.length > 1) {
 		outputText = `set ${civilians.length} peds stamina to ${stamina} (using /${cmdName.toLowerCase()})`;
 	} else {
-		outputText = `set ${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ${getSkinFromParams(civilians[0].skin).name} ped's stamina to ${String(stamina)} (using /${cmdName.toLowerCase()})`;
+		outputText = `set ${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ${(getSkinFromParams(String(civilians[0].skin), game.game) || { name: String(civilians[0].skin) }).name} ped's stamina to ${String(stamina)} (using /${cmdName.toLowerCase()})`;
 	}
 
 	outputSandboxMessage(outputText);
@@ -628,7 +650,12 @@ addCommandHandler("ped_staminadur", function (cmdName, params) {
 // ----------------------------------------------------------------------------
 
 addCommandHandler("ped_torsorot", function (cmdName, params) {
-	if (game.game == GAME_GTA_III) {
+	if (thisGame == V_GAME_MAFIA_TWO) {
+		message(`The /${cmdName} command is not available on this game!`, errorMessageColour);
+		return false;
+	}
+
+	if (game.game == V_GAME_GTA_III) {
 		message("Ped torso rotation does not work on GTA 3!", errorMessageColour);
 		return false;
 	}
@@ -650,7 +677,7 @@ addCommandHandler("ped_torsorot", function (cmdName, params) {
 	let civilians = getCiviliansFromParams(splitParams[0]);
 	let rotation = Number(splitParams[1]);
 
-	let outputText = "";
+	let outputText = ``;
 
 	if (civilians.length == 0) {
 		message("No peds found!", errorMessageColour);
@@ -668,7 +695,7 @@ addCommandHandler("ped_torsorot", function (cmdName, params) {
 	if (civilians.length > 1) {
 		outputText = `set ${civilians.length} peds torso rotation to ${String(rotation)} (using /${cmdName.toLowerCase()})`;
 	} else {
-		outputText = `set ${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ${getSkinFromParams(civilians[0].skin).name} ped's torso rotation to ${String(rotation)} (using /${cmdName.toLowerCase()})`;
+		outputText = `set ${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ${(getSkinFromParams(String(civilians[0].skin), game.game) || { name: String(civilians[0].skin) }).name} ped's torso rotation to ${String(rotation)} (using /${cmdName.toLowerCase()})`;
 	}
 
 	outputSandboxMessage(outputText);
@@ -678,6 +705,11 @@ addCommandHandler("ped_torsorot", function (cmdName, params) {
 // ----------------------------------------------------------------------------
 
 addCommandHandler("ped_walkstyle", function (cmdName, params) {
+	if (thisGame == V_GAME_MAFIA_TWO) {
+		message(`The /${cmdName} command is not available on this game!`, errorMessageColour);
+		return false;
+	}
+
 	if (isParamsInvalid(params)) {
 		message(`Command: /${cmdName} <ped> <rotation>`, syntaxMessageColour);
 		return false;
@@ -688,7 +720,7 @@ addCommandHandler("ped_walkstyle", function (cmdName, params) {
 	let civilians = getCiviliansFromParams(splitParams[0]);
 	let walkStyle = splitParams[1];
 
-	let outputText = "";
+	let outputText = ``;
 
 	if (civilians.length == 0) {
 		message("No peds found!", errorMessageColour);
@@ -706,7 +738,7 @@ addCommandHandler("ped_walkstyle", function (cmdName, params) {
 	if (civilians.length > 1) {
 		outputText = `set ${civilians.length} peds walk style to ${walkStyle} (using /${cmdName.toLowerCase()}`;
 	} else {
-		outputText = `set ${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ${getSkinFromParams(civilians[0].skin).name} ped's walk style to ${String(walkStyle)} (using /${cmdName.toLowerCase()}`;
+		outputText = `set ${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ${(getSkinFromParams(String(civilians[0].skin), game.game) || { name: String(civilians[0].skin) }).name} ped's walk style to ${String(walkStyle)} (using /${cmdName.toLowerCase()}`;
 	}
 
 	outputSandboxMessage(outputText);
@@ -716,6 +748,11 @@ addCommandHandler("ped_walkstyle", function (cmdName, params) {
 // ----------------------------------------------------------------------------
 
 addCommandHandler("ped_armour", function (cmdName, params) {
+	if (thisGame == V_GAME_MAFIA_TWO) {
+		message(`The /${cmdName} command is not available on this game!`, errorMessageColour);
+		return false;
+	}
+
 	if (isParamsInvalid(params)) {
 		message(`Command: /${cmdName} <ped> <rotation>`, syntaxMessageColour);
 		return false;
@@ -726,7 +763,7 @@ addCommandHandler("ped_armour", function (cmdName, params) {
 	let civilians = getCiviliansFromParams(splitParams[0]);
 	let armour = Number(splitParams[1]) || 100;
 
-	let outputText = "";
+	let outputText = ``;
 
 	if (civilians.length == 0) {
 		message("No peds found!", errorMessageColour);
@@ -744,7 +781,7 @@ addCommandHandler("ped_armour", function (cmdName, params) {
 	if (civilians.length > 1) {
 		outputText = `set ${civilians.length} peds armour to ${String(armour)} (using /${cmdName.toLowerCase()})`;
 	} else {
-		outputText = `set ${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ${getSkinFromParams(civilians[0].skin).name} ped's armour to ${String(armour)} (using /${cmdName.toLowerCase()})`;
+		outputText = `set ${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ${(getSkinFromParams(String(civilians[0].skin), game.game) || { name: String(civilians[0].skin) }).name} ped's armour to ${String(armour)} (using /${cmdName.toLowerCase()})`;
 	}
 
 	outputSandboxMessage(outputText);
@@ -765,7 +802,7 @@ addCommandHandler("ped_warpinveh", function (cmdName, params) {
 	let vehicles = getVehiclesFromParams(splitParams[1]);
 	let seatId = Number(splitParams[2]) || 0;
 
-	let outputText = "";
+	let outputText = ``;
 
 	if (civilians.length == 0) {
 		message("No peds found!", errorMessageColour);
@@ -789,7 +826,7 @@ addCommandHandler("ped_warpinveh", function (cmdName, params) {
 	if (civilians.length > 1) {
 		outputText = `warped ${civilians.length} peds into the ${getProperVehiclePossessionText(splitParams[1])} ${getVehicleNameFromModelId(vehicles[0].modelIndex)} vehicle in the ${seatNames[seatId].toLowerCase()} seat (using /${cmdName.toLowerCase()})`;
 	} else {
-		outputText = `warped ${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ${getSkinFromParams(civilians[0].skin).name} ped into the ${getProperVehiclePossessionText(splitParams[1])} ${getVehicleNameFromModelId(vehicles[0].modelIndex)} vehicle in the ${seatNames[seatId].toLowerCase()} seat (using /${cmdName.toLowerCase()})`;
+		outputText = `warped ${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ${(getSkinFromParams(String(civilians[0].skin), game.game) || { name: String(civilians[0].skin) }).name} ped into the ${getProperVehiclePossessionText(splitParams[1])} ${getVehicleNameFromModelId(vehicles[0].modelIndex)} vehicle in the ${seatNames[seatId].toLowerCase()} seat (using /${cmdName.toLowerCase()})`;
 	}
 
 	outputSandboxMessage(outputText);
@@ -814,7 +851,7 @@ addCommandHandler("ped_syncer", function (cmdName, params) {
 	let civilians = getCiviliansFromParams(splitParams[0]);
 	let clientName = splitParams[1] || localClient.name;
 
-	let outputText = "";
+	let outputText = ``;
 
 	if (civilians.length == 0) {
 		message("No peds found!", errorMessageColour);
@@ -828,7 +865,7 @@ addCommandHandler("ped_syncer", function (cmdName, params) {
 	if (civilians.length > 1) {
 		outputText = `set ${civilians.length} peds syncer to ${getClientFromParams(clientName).name} (using /${cmdName.toLowerCase()})`;
 	} else {
-		outputText = `set ${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ${getSkinFromParams(civilians[0].skin).name} ped's syncer to ${getClientFromParams(clientName).name} (using /${cmdName.toLowerCase()})`;
+		outputText = `set ${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ${(getSkinFromParams(String(civilians[0].skin), game.game) || { name: String(civilians[0].skin) }).name} ped's syncer to ${getClientFromParams(clientName).name} (using /${cmdName.toLowerCase()})`;
 	}
 
 	outputSandboxMessage(outputText);
@@ -849,7 +886,7 @@ addCommandHandler("ped_health", function (cmdName, params) {
 	let civilians = getCiviliansFromParams(splitParams[0]);
 	let armour = Number(splitParams[1]) || 100;
 
-	let outputText = "";
+	let outputText = ``;
 
 	if (civilians.length == 0) {
 		message("No peds found!", errorMessageColour);
@@ -867,7 +904,7 @@ addCommandHandler("ped_health", function (cmdName, params) {
 	if (civilians.length > 1) {
 		outputText = `set ${civilians.length} peds health to ${String(health)} (using /${cmdName.toLowerCase()})`;
 	} else {
-		outputText = `set ${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ${getSkinFromParams(civilians[0].skin).name} ped's health to ${String(health)} (using /${cmdName.toLowerCase()})`;
+		outputText = `set ${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ${(getSkinFromParams(String(civilians[0].skin), game.game) || { name: String(civilians[0].skin) }).name} ped's health to ${String(health)} (using /${cmdName.toLowerCase()})`;
 	}
 
 	outputSandboxMessage(outputText);
@@ -877,6 +914,11 @@ addCommandHandler("ped_health", function (cmdName, params) {
 // ----------------------------------------------------------------------------
 
 addCommandHandler("ped_jump", function (cmdName, params) {
+	if (thisGame == V_GAME_MAFIA_TWO) {
+		message(`The /${cmdName} command is not available on this game!`, errorMessageColour);
+		return false;
+	}
+
 	if (isParamsInvalid(params)) {
 		message(`Command: /${cmdName} <ped> <distance>`, syntaxMessageColour);
 		return false;
@@ -886,7 +928,7 @@ addCommandHandler("ped_jump", function (cmdName, params) {
 
 	let civilians = getCiviliansFromParams(splitParams[0]);
 
-	let outputText = "";
+	let outputText = ``;
 
 	if (civilians.length == 0) {
 		message("No peds found!", errorMessageColour);
@@ -894,7 +936,7 @@ addCommandHandler("ped_jump", function (cmdName, params) {
 	}
 
 	if (isConnected) {
-		triggerNetworkEvent("sb.c.jump", civilians);
+		triggerNetworkEvent("sb.c.jump", getPedsIdsArray(civilians));
 	} else {
 		civilians.forEach(function (civilian) {
 			civilian.jumping = true;
@@ -904,7 +946,7 @@ addCommandHandler("ped_jump", function (cmdName, params) {
 	if (civilians.length > 1) {
 		outputText = `forced ${civilians.length} peds to jump`;
 	} else {
-		outputText = `forced ${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ${getSkinFromParams(civilians[0].skin).name} ped to jump (using /${cmdName.toLowerCase()})`;
+		outputText = `forced ${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ${(getSkinFromParams(String(civilians[0].skin), game.game) || { name: String(civilians[0].skin) }).name} ped to jump (using /${cmdName.toLowerCase()})`;
 	}
 
 	outputSandboxMessage(outputText);
@@ -914,7 +956,7 @@ addCommandHandler("ped_jump", function (cmdName, params) {
 // ----------------------------------------------------------------------------
 
 addCommandHandler("ped_walkfwd", function (cmdName, params) {
-	//if(game.game == GAME_GTA_SA || game.game == GAME_GTA_UG) {
+	//if(game.game == V_GAME_GTA_SA || game.game == V_GAME_GTA_UG) {
 	//	message("This feature is not available in San Andreas!", errorMessageColour);
 	//	return false;
 	//}
@@ -929,7 +971,7 @@ addCommandHandler("ped_walkfwd", function (cmdName, params) {
 	let civilians = getCiviliansFromParams(splitParams[0]);
 	let distance = Number(splitParams[1]) || 10.0;
 
-	let outputText = "";
+	let outputText = ``;
 
 	if (civilians.length == 0) {
 		message("No peds found!", errorMessageColour);
@@ -949,7 +991,7 @@ addCommandHandler("ped_walkfwd", function (cmdName, params) {
 	if (civilians.length > 1) {
 		outputText = `set ${civilians.length} peds to walk forward ${String(distance)} meters.`;
 	} else {
-		outputText = `set ${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ${getSkinFromParams(civilians[0].skin).name} ped to walk forward ${String(distance)} meters. (using /${cmdName.toLowerCase()})`;
+		outputText = `set ${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ${(getSkinFromParams(String(civilians[0].skin), game.game) || { name: String(civilians[0].skin) }).name} ped to walk forward ${String(distance)} meters. (using /${cmdName.toLowerCase()})`;
 	}
 
 	outputSandboxMessage(outputText);
@@ -970,7 +1012,7 @@ addCommandHandler("ped_runfwd", function (cmdName, params) {
 	let civilians = getCiviliansFromParams(splitParams[0]);
 	let distance = Number(splitParams[1]) || 10.0;
 
-	let outputText = "";
+	let outputText = ``;
 
 	if (civilians.length == 0) {
 		message("No peds found!", errorMessageColour);
@@ -990,7 +1032,7 @@ addCommandHandler("ped_runfwd", function (cmdName, params) {
 	if (civilians.length > 1) {
 		outputText = `set ${civilians.length} peds to run forward ${String(distance)} meters.`;
 	} else {
-		outputText = `set ${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ${getSkinFromParams(civilians[0].skin).name} ped to run forward ${String(distance)} meters. (using /${cmdName.toLowerCase()})`;
+		outputText = `set ${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ${(getSkinFromParams(String(civilians[0].skin), game.game) || { name: String(civilians[0].skin) }).name} ped to run forward ${String(distance)} meters. (using /${cmdName.toLowerCase()})`;
 	}
 
 	outputSandboxMessage(outputText);
@@ -1000,7 +1042,7 @@ addCommandHandler("ped_runfwd", function (cmdName, params) {
 // ----------------------------------------------------------------------------
 
 addCommandHandler("ped_sprintfwd", function (cmdName, params) {
-	if (game.game == GAME_GTA_III) {
+	if (game.game == V_GAME_GTA_III) {
 		message("Civilian sprint is not supported in GTA 3!", errorMessageColour);
 		return false;
 	}
@@ -1022,7 +1064,7 @@ addCommandHandler("ped_sprintfwd", function (cmdName, params) {
 	let civilians = getCiviliansFromParams(splitParams[0]);
 	let distance = Number(splitParams[1]) || 10.0;
 
-	let outputText = "";
+	let outputText = ``;
 
 	if (civilians.length == 0) {
 		message("No peds found!", errorMessageColour);
@@ -1042,7 +1084,7 @@ addCommandHandler("ped_sprintfwd", function (cmdName, params) {
 	if (civilians.length > 1) {
 		outputText = `set ${civilians.length} peds to sprint forward ${String(distance)} meters.`;
 	} else {
-		outputText = `set ${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ${getSkinFromParams(civilians[0].skin).name} ped to sprint forward ${String(distance)} meters. (using /${cmdName.toLowerCase()})`;
+		outputText = `set ${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ${(getSkinFromParams(String(civilians[0].skin), game.game) || { name: String(civilians[0].skin) }).name} ped to sprint forward ${String(distance)} meters. (using /${cmdName.toLowerCase()})`;
 	}
 
 	outputSandboxMessage(outputText);
@@ -1062,7 +1104,7 @@ addCommandHandler("ped_follow", function (cmdName, params) {
 	let civilians = getCiviliansFromParams(splitParams[0]);
 	let playerId = splitParams[1] || localClient.index;
 
-	let outputText = "";
+	let outputText = ``;
 
 	if (civilians.length == 0) {
 		message("No peds found!", errorMessageColour);
@@ -1080,7 +1122,7 @@ addCommandHandler("ped_follow", function (cmdName, params) {
 	if (civilians.length > 1) {
 		outputText = `set ${civilians.length} peds to follow ${String((playerId == localClient.index) ? "them" : getClients()[playerId].name)} (using /${cmdName.toLowerCase()})`;
 	} else {
-		outputText = `set ${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ${getSkinFromParams(civilians[0].skin).name} ped to follow ${String((playerId == localClient.index) ? "them" : getClients()[playerId].name)} (using /${cmdName.toLowerCase()})`;
+		outputText = `set ${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ${(getSkinFromParams(String(civilians[0].skin), game.game) || { name: String(civilians[0].skin) }).name} ped to follow ${String((playerId == localClient.index) ? "them" : getClients()[playerId].name)} (using /${cmdName.toLowerCase()})`;
 	}
 
 	outputSandboxMessage(outputText);
@@ -1100,7 +1142,7 @@ addCommandHandler("ped_follow", function (cmdName, params) {
 	let civilians = getCiviliansFromParams(splitParams[0]);
 	let playerId = splitParams[1] || localClient.index;
 
-	let outputText = "";
+	let outputText = ``;
 
 	if (civilians.length == 0) {
 		message("No peds found!", errorMessageColour);
@@ -1118,7 +1160,7 @@ addCommandHandler("ped_follow", function (cmdName, params) {
 	if (civilians.length > 1) {
 		outputText = `set ${civilians.length} peds to stop following`;
 	} else {
-		outputText = `set ${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ${getSkinFromParams(civilians[0].skin).name} ped to stop following`;
+		outputText = `set ${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ${(getSkinFromParams(String(civilians[0].skin), game.game) || { name: String(civilians[0].skin) }).name} ped to stop following`;
 	}
 
 	outputSandboxMessage(outputText);
@@ -1128,7 +1170,7 @@ addCommandHandler("ped_follow", function (cmdName, params) {
 // ----------------------------------------------------------------------------
 
 addCommandHandler("ped_defend", function (cmdName, params) {
-	if (game.game == GAME_GTA_SA || game.game == GAME_GTA_UG) {
+	if (game.game == V_GAME_GTA_SA || game.game == V_GAME_GTA_UG) {
 		message("This feature is not available in San Andreas!", errorMessageColour);
 		return false;
 	}
@@ -1143,7 +1185,7 @@ addCommandHandler("ped_defend", function (cmdName, params) {
 	let civilians = getCiviliansFromParams(splitParams[0]);
 	let playerId = splitParams[1];
 
-	let outputText = "";
+	let outputText = ``;
 
 	if (civilians.length == 0) {
 		message("No peds found!", errorMessageColour);
@@ -1161,7 +1203,7 @@ addCommandHandler("ped_defend", function (cmdName, params) {
 	if (civilians.length > 1) {
 		outputText = `set ${civilians.length} peds to defend ${(playerId == localClient.index) ? "them" : String(getClients()[playerId].name)} (using /${cmdName.toLowerCase()})`;
 	} else {
-		outputText = `set ${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ${getSkinFromParams(civilians[0].skin).name} ped to defend ${(playerId == localClient.index) ? "them" : String(getClients()[playerId].name)} (using /${cmdName.toLowerCase()})`;
+		outputText = `set ${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ${(getSkinFromParams(String(civilians[0].skin), game.game) || { name: String(civilians[0].skin) }).name} ped to defend ${(playerId == localClient.index) ? "them" : String(getClients()[playerId].name)} (using /${cmdName.toLowerCase()})`;
 	}
 
 	outputSandboxMessage(outputText);
@@ -1183,7 +1225,7 @@ addCommandHandler("ped_gun", function (cmdName, params) {
 	let ammo = Number(splitParams[2]) || 100;
 	let holdGun = Number(splitParams[3]) || 1;
 
-	let outputText = "";
+	let outputText = ``;
 
 	if (civilians.length == 0) {
 		message("No peds found!", errorMessageColour);
@@ -1214,7 +1256,7 @@ addCommandHandler("ped_gun", function (cmdName, params) {
 		if (weapon.hasAmmo) {
 			weaponAmmoOutput = `a ${weapon.name} with ${ammo} ammo`;
 		}
-		outputText = `gave ${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ${getSkinFromParams(civilians[0].skin).name} ped ${weaponAmmoOutput} (using /${cmdName.toLowerCase()})`;
+		outputText = `gave ${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ${(getSkinFromParams(String(civilians[0].skin), game.game) || { name: String(civilians[0].skin) }).name} ped ${weaponAmmoOutput} (using /${cmdName.toLowerCase()})`;
 	}
 
 	outputSandboxMessage(outputText);
@@ -1234,7 +1276,7 @@ addCommandHandler("ped_scale", function (cmdName, params) {
 	let civilians = getCiviliansFromParams(splitParams[0]);
 	let scaleFactor = Number(splitParams[1]) || 1.0;
 
-	let outputText = "";
+	let outputText = ``;
 
 	if (civilians.length == 0) {
 		message("No peds found!", errorMessageColour);
@@ -1252,7 +1294,7 @@ addCommandHandler("ped_scale", function (cmdName, params) {
 	if (civilians.length > 1) {
 		outputText = `set ${civilians.length} peds scale to ${scaleFactor}`;
 	} else {
-		outputText = `set ${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ${getSkinFromParams(civilians[0].skin).name} ped's scale to ${String(scaleFactor)} (using /${cmdName.toLowerCase()})`;
+		outputText = `set ${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ${(getSkinFromParams(String(civilians[0].skin), game.game) || { name: String(civilians[0].skin) }).name} ped's scale to ${String(scaleFactor)} (using /${cmdName.toLowerCase()})`;
 	}
 
 	outputSandboxMessage(outputText);
@@ -1262,6 +1304,11 @@ addCommandHandler("ped_scale", function (cmdName, params) {
 // ----------------------------------------------------------------------------
 
 addCommandHandler("ped_stats", function (cmdName, params) {
+	if (thisGame == V_GAME_MAFIA_TWO) {
+		message(`The /${cmdName} command is not available on this game!`, errorMessageColour);
+		return false;
+	}
+
 	if (isParamsInvalid(params)) {
 		message(`Command: /${cmdName} <civ group> <stat>`, syntaxMessageColour);
 		return false;
@@ -1274,7 +1321,7 @@ addCommandHandler("ped_stats", function (cmdName, params) {
 	let statId = STAT_PLAYER;
 	let statInfo = `normal people`;
 
-	let outputText = "";
+	let outputText = ``;
 
 	if (civilians.length == 0) {
 		message("No peds found!", errorMessageColour);
@@ -1464,7 +1511,7 @@ addCommandHandler("ped_stats", function (cmdName, params) {
 	if (civilians.length > 1) {
 		outputText = `set ${civilians.length} peds to act like ${statInfo}`;
 	} else {
-		outputText = `set ${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ${getSkinFromParams(civilians[0].skin).name} ped to act like ${String(statInfo)} (using /${cmdName.toLowerCase()})`;
+		outputText = `set ${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ${(getSkinFromParams(String(civilians[0].skin), game.game) || { name: String(civilians[0].skin) }).name} ped to act like ${String(statInfo)} (using /${cmdName.toLowerCase()})`;
 	}
 
 	outputSandboxMessage(outputText);
@@ -1483,7 +1530,7 @@ addCommandHandler("ped_nogun", function (cmdName, params) {
 
 	let civilians = getCiviliansFromParams(splitParams[0]);
 
-	let outputText = "";
+	let outputText = ``;
 
 	if (civilians.length == 0) {
 		message("No peds found!", errorMessageColour);
@@ -1491,7 +1538,7 @@ addCommandHandler("ped_nogun", function (cmdName, params) {
 	}
 
 	if (isConnected) {
-		triggerNetworkEvent("sb.c.nogun", civilians);
+		triggerNetworkEvent("sb.c.nogun", getPedsIdsArray(civilians));
 	} else {
 		civilians.forEach(function (civilian) {
 			civilian.clearWeapons();
@@ -1501,7 +1548,7 @@ addCommandHandler("ped_nogun", function (cmdName, params) {
 	if (civilians.length > 1) {
 		outputText = `took ${civilians.length} peds weapons`;
 	} else {
-		outputText = `took ${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ${getSkinFromParams(civilians[0].skin).name} ped's weapons (using /${cmdName.toLowerCase()})`;
+		outputText = `took ${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ${(getSkinFromParams(String(civilians[0].skin), game.game) || { name: String(civilians[0].skin) }).name} ped's weapons (using /${cmdName.toLowerCase()})`;
 	}
 
 	outputSandboxMessage(outputText);
@@ -1511,6 +1558,11 @@ addCommandHandler("ped_nogun", function (cmdName, params) {
 // ----------------------------------------------------------------------------
 
 addCommandHandler("ped_god", function (cmdName, params) {
+	if (thisGame == V_GAME_MAFIA_TWO) {
+		message(`The /${cmdName} command is not available on this game!`, errorMessageColour);
+		return false;
+	}
+
 	if (isParamsInvalid(params)) {
 		message(`Command: /${cmdName} <ped> <state 0/1>`, syntaxMessageColour);
 		return false;
@@ -1521,7 +1573,7 @@ addCommandHandler("ped_god", function (cmdName, params) {
 	let civilians = getCiviliansFromParams(splitParams[0]);
 	let godMode = Number(splitParams[1]) || 1;
 
-	let outputText = "";
+	let outputText = ``;
 
 	if (civilians.length == 0) {
 		message("No peds found!", errorMessageColour);
@@ -1540,7 +1592,7 @@ addCommandHandler("ped_god", function (cmdName, params) {
 	if (civilians.length > 1) {
 		outputText = `made ${civilians.length} peds ${(!!godMode) ? "invincible" : "not invincible"}`;
 	} else {
-		outputText = `made ${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ${getSkinFromParams(civilians[0].skin).name} ped ${String((!!godMode == 1) ? "invincible" : "not invincible")} (using /${cmdName.toLowerCase()})`;
+		outputText = `made ${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ${(getSkinFromParams(String(civilians[0].skin), game.game) || { name: String(civilians[0].skin) }).name} ped ${String((!!godMode == 1) ? "invincible" : "not invincible")} (using /${cmdName.toLowerCase()})`;
 	}
 
 	outputSandboxMessage(outputText);
@@ -1560,7 +1612,7 @@ addCommandHandler("ped_crouch", function (cmdName, params) {
 	let civilians = getCiviliansFromParams(splitParams[0]);
 	let crouchState = Number(splitParams[1]) || 1;
 
-	let outputText = "";
+	let outputText = ``;
 
 	if (civilians.length == 0) {
 		message("No peds found!", errorMessageColour);
@@ -1578,7 +1630,7 @@ addCommandHandler("ped_crouch", function (cmdName, params) {
 	if (civilians.length > 1) {
 		outputText = `made ${civilians.length} peds ${(!!crouchState) ? "crouch" : "stand up"}`;
 	} else {
-		outputText = `made ${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ${getSkinFromParams(civilians[0].skin).name} ped ${String((!!crouchState) ? "crouch" : "stand up")} (using /${cmdName.toLowerCase()})`;
+		outputText = `made ${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ${(getSkinFromParams(String(civilians[0].skin), game.game) || { name: String(civilians[0].skin) }).name} ped ${String((!!crouchState) ? "crouch" : "stand up")} (using /${cmdName.toLowerCase()})`;
 	}
 
 	outputSandboxMessage(outputText);
@@ -1588,6 +1640,11 @@ addCommandHandler("ped_crouch", function (cmdName, params) {
 // ----------------------------------------------------------------------------
 
 addCommandHandler("ped_waitstate", function (cmdName, params) {
+	if (thisGame == V_GAME_MAFIA_TWO) {
+		message(`The /${cmdName} command is not available on this game!`, errorMessageColour);
+		return false;
+	}
+
 	if (isParamsInvalid(params)) {
 		message(`Command: /${cmdName} <ped> <wait state> <time>`, syntaxMessageColour);
 		return false;
@@ -1599,7 +1656,7 @@ addCommandHandler("ped_waitstate", function (cmdName, params) {
 	let waitState = Number(splitParams[1]) || 0;
 	let time = Number(splitParams[1]) || 10000;
 
-	let outputText = "";
+	let outputText = ``;
 
 	if (civilians.length == 0) {
 		message("No peds found!", errorMessageColour);
@@ -1617,7 +1674,7 @@ addCommandHandler("ped_waitstate", function (cmdName, params) {
 	if (civilians.length > 1) {
 		outputText = `set ${civilians.length} peds wait state to ${String(getPedWaitStateName(waitState, game.game))} for ${Sring(time)} milliseconds (using /${cmdName.toLowerCase()})`;
 	} else {
-		outputText = `set ${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ${getSkinFromParams(civilians[0].skin).name} ped wait state to ${String(getPedWaitStateName(waitState, game.game))} for ${String(time)} milliseconds (using /${cmdName.toLowerCase()})`;
+		outputText = `set ${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ${(getSkinFromParams(String(civilians[0].skin), game.game) || { name: String(civilians[0].skin) }).name} ped wait state to ${String(getPedWaitStateName(waitState, game.game))} for ${String(time)} milliseconds (using /${cmdName.toLowerCase()})`;
 	}
 
 	outputSandboxMessage(outputText);
@@ -1627,6 +1684,11 @@ addCommandHandler("ped_waitstate", function (cmdName, params) {
 // ----------------------------------------------------------------------------
 
 addCommandHandler("ped_threat", function (cmdName, params) {
+	if (thisGame == V_GAME_MAFIA_TWO) {
+		message(`The /${cmdName} command is not available on this game!`, errorMessageColour);
+		return false;
+	}
+
 	if (isParamsInvalid(params)) {
 		message(`Command: /${cmdName} <ped>`, syntaxMessageColour);
 		return false;
@@ -1637,7 +1699,7 @@ addCommandHandler("ped_threat", function (cmdName, params) {
 	let civilians = getCiviliansFromParams(splitParams[0]);
 	let threatText = splitParams[1] || `p1`;
 
-	let outputText = "";
+	let outputText = ``;
 
 	if (civilians.length == 0) {
 		message("No peds found!", errorMessageColour);
@@ -1775,7 +1837,7 @@ addCommandHandler("ped_threat", function (cmdName, params) {
 	if (civilians.length > 1) {
 		outputText = `set ${civilians.length} peds to attack ${threatInfo}`;
 	} else {
-		outputText = `set ${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ${getSkinFromParams(civilians[0].skin).name} ped to attack ${threatInfo} (using /${cmdName.toLowerCase()})`;
+		outputText = `set ${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ${(getSkinFromParams(String(civilians[0].skin), game.game) || { name: String(civilians[0].skin) }).name} ped to attack ${threatInfo} (using /${cmdName.toLowerCase()})`;
 	}
 
 	outputSandboxMessage(outputText);
@@ -1785,6 +1847,11 @@ addCommandHandler("ped_threat", function (cmdName, params) {
 // ----------------------------------------------------------------------------
 
 addCommandHandler("ped_nothreat", function (cmdName, params) {
+	if (thisGame == V_GAME_MAFIA_TWO) {
+		message(`The /${cmdName} command is not available on this game!`, errorMessageColour);
+		return false;
+	}
+
 	if (isParamsInvalid(params)) {
 		message(`Command: /${cmdName} <ped>`, syntaxMessageColour);
 		return false;
@@ -1793,7 +1860,7 @@ addCommandHandler("ped_nothreat", function (cmdName, params) {
 	let splitParams = params.split(" ");
 	let civilians = getCiviliansFromParams(splitParams[0]);
 
-	let outputText = "";
+	let outputText = ``;
 
 	if (civilians.length == 0) {
 		message("No peds found!", errorMessageColour);
@@ -1812,7 +1879,7 @@ addCommandHandler("ped_nothreat", function (cmdName, params) {
 	if (civilians.length > 1) {
 		outputText = `set ${civilians.length} peds to attack nobody`;
 	} else {
-		outputText = `set ${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ${getSkinFromParams(civilians[0].skin).name} ped to attack nobody (using /${cmdName.toLowerCase()})`;
+		outputText = `set ${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ${(getSkinFromParams(String(civilians[0].skin), game.game) || { name: String(civilians[0].skin) }).name} ped to attack nobody (using /${cmdName.toLowerCase()})`;
 	}
 
 	outputSandboxMessage(outputText);
@@ -1822,6 +1889,11 @@ addCommandHandler("ped_nothreat", function (cmdName, params) {
 // ----------------------------------------------------------------------------
 
 addCommandHandler("ped_aimatme", function (cmdName, params) {
+	if (thisGame == V_GAME_MAFIA_TWO) {
+		message(`The /${cmdName} command is not available on this game!`, errorMessageColour);
+		return false;
+	}
+
 	if (isParamsInvalid(params)) {
 		message(`Command: /${cmdName} ${String(cmdName)} <ped>`, syntaxMessageColour);
 		return false;
@@ -1831,7 +1903,7 @@ addCommandHandler("ped_aimatme", function (cmdName, params) {
 
 	let civilians = getCiviliansFromParams(splitParams[0]);
 
-	let outputText = "";
+	let outputText = ``;
 
 	if (civilians.length == 0) {
 		message("No peds found!", errorMessageColour);
@@ -1849,7 +1921,7 @@ addCommandHandler("ped_aimatme", function (cmdName, params) {
 	if (civilians.length > 1) {
 		outputText = `set ${civilians.length} peds to point their guns at themself`;
 	} else {
-		outputText = `set ${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ${getSkinFromParams(civilians[0].skin).name} ped to point their guns at themself (using /${cmdName.toLowerCase()})`;
+		outputText = `set ${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ${(getSkinFromParams(String(civilians[0].skin), game.game) || { name: String(civilians[0].skin) }).name} ped to point their guns at themself (using /${cmdName.toLowerCase()})`;
 	}
 
 	outputSandboxMessage(outputText);
@@ -1859,6 +1931,11 @@ addCommandHandler("ped_aimatme", function (cmdName, params) {
 // ----------------------------------------------------------------------------
 
 addCommandHandler("ped_aimatciv", function (cmdName, params) {
+	if (thisGame == V_GAME_MAFIA_TWO) {
+		message(`The /${cmdName} command is not available on this game!`, errorMessageColour);
+		return false;
+	}
+
 	if (isParamsInvalid(params)) {
 		message(`Command: /${cmdName} <ped> <player>`, syntaxMessageColour);
 		return false;
@@ -1869,7 +1946,7 @@ addCommandHandler("ped_aimatciv", function (cmdName, params) {
 	let civilians = getCiviliansFromParams(splitParams[0]);
 	let civilians2 = getCiviliansFromParams(splitParams[1]);
 
-	let outputText = "";
+	let outputText = ``;
 
 	if (civilians.length == 0) {
 		message("No peds found!", errorMessageColour);
@@ -1892,7 +1969,7 @@ addCommandHandler("ped_aimatciv", function (cmdName, params) {
 	if (civilians.length > 1) {
 		outputText = `set ${civilians.length} peds to aim their guns at ${getProperCivilianPossessionText(splitParams[1])} ${getCivilianName(civilians[1].skin)} ped`;
 	} else {
-		outputText = `set ${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ${getSkinFromParams(civilians[0].skin).name} ped to aim their guns at ${getProperCivilianPossessionText(splitParams[1])} ${getCivilianName(civilians[1].skin)} ped (using /${cmdName.toLowerCase()})`;
+		outputText = `set ${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ${(getSkinFromParams(String(civilians[0].skin), game.game) || { name: String(civilians[0].skin) }).name} ped to aim their guns at ${getProperCivilianPossessionText(splitParams[1])} ${getCivilianName(civilians[1].skin)} ped (using /${cmdName.toLowerCase()})`;
 	}
 
 	outputSandboxMessage(outputText);
@@ -1902,6 +1979,11 @@ addCommandHandler("ped_aimatciv", function (cmdName, params) {
 // ----------------------------------------------------------------------------
 
 addCommandHandler("ped_aimatveh", function (cmdName, params) {
+	if (thisGame == V_GAME_MAFIA_TWO) {
+		message(`The /${cmdName} command is not available on this game!`, errorMessageColour);
+		return false;
+	}
+
 	if (isParamsInvalid(params)) {
 		message(`Command: /${cmdName} <ped> <vehicle>`, syntaxMessageColour);
 		return false;
@@ -1912,7 +1994,7 @@ addCommandHandler("ped_aimatveh", function (cmdName, params) {
 	let civilians = getCiviliansFromParams(splitParams[0]);
 	let vehicles = getVehiclesFromParams(splitParams[1]);
 
-	let outputText = "";
+	let outputText = ``;
 
 	if (civilians.length == 0) {
 		message("No peds found!", errorMessageColour);
@@ -1934,9 +2016,9 @@ addCommandHandler("ped_aimatveh", function (cmdName, params) {
 	}
 
 	if (civilians.length > 1) {
-		outputText = `set ${civilians.length} peds to aim their guns at ${getProperVehiclePossessionText(splitParams[1])} ${getVehicleModelFromParams(vehicles[0].modelIndex).name}`;
+		outputText = `set ${civilians.length} peds to aim their guns at ${getProperVehiclePossessionText(splitParams[1])} ${(getVehicleModelFromParams(String(vehicles[0].modelIndex), game.game) || { name: String(vehicles[0].modelIndex) }).name}`;
 	} else {
-		outputText = `set ${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ${getSkinFromParams(civilians[0].skin).name} ped to aim their guns at ${getProperVehiclePossessionText(splitParams[1])} ${getVehicleModelFromParams(vehicles[0].modelIndex).name} (using /${cmdName.toLowerCase()})`;
+		outputText = `set ${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ${(getSkinFromParams(String(civilians[0].skin), game.game) || { name: String(civilians[0].skin) }).name} ped to aim their guns at ${getProperVehiclePossessionText(splitParams[1])} ${(getVehicleModelFromParams(String(vehicles[0].modelIndex), game.game) || { name: String(vehicles[0].modelIndex) }).name} (using /${cmdName.toLowerCase()})`;
 	}
 
 	outputSandboxMessage(outputText);
@@ -1956,7 +2038,7 @@ addCommandHandler("ped_aimatplr", function (cmdName, params) {
 	let civilians = getCiviliansFromParams(splitParams[0]);
 	let targetClient = getClientFromParams(splitParams.slice(1).join(" "));
 
-	let outputText = "";
+	let outputText = ``;
 
 	if (civilians.length == 0) {
 		message("No peds found!", errorMessageColour);
@@ -1972,7 +2054,7 @@ addCommandHandler("ped_aimatplr", function (cmdName, params) {
 	if (civilians.length > 1) {
 		outputText = `set ${civilians.length} peds to aim their guns at ${targetClient.name}`;
 	} else {
-		outputText = `set ${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ${getSkinFromParams(civilians[0].skin).name} ped to aim their guns at ${targetClient.name}`;
+		outputText = `set ${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ${(getSkinFromParams(String(civilians[0].skin), game.game) || { name: String(civilians[0].skin) }).name} ped to aim their guns at ${targetClient.name}`;
 	}
 
 	outputSandboxMessage(outputText);
@@ -1982,6 +2064,11 @@ addCommandHandler("ped_aimatplr", function (cmdName, params) {
 // ----------------------------------------------------------------------------
 
 addCommandHandler("ped_hailtaxi", function (cmdName, params) {
+	if (thisGame == V_GAME_MAFIA_TWO) {
+		message(`The /${cmdName} command is not available on this game!`, errorMessageColour);
+		return false;
+	}
+
 	if (isParamsInvalid(params)) {
 		message(`Command: /${cmdName} <ped>`, syntaxMessageColour);
 		return false;
@@ -1991,7 +2078,7 @@ addCommandHandler("ped_hailtaxi", function (cmdName, params) {
 
 	let civilians = getCiviliansFromParams(splitParams[0]);
 
-	let outputText = "";
+	let outputText = ``;
 
 	if (civilians.length == 0) {
 		message("No peds found!", errorMessageColour);
@@ -1999,7 +2086,7 @@ addCommandHandler("ped_hailtaxi", function (cmdName, params) {
 	}
 
 	if (isConnected) {
-		triggerNetworkEvent("sb.c.hailtaxi", civilians);
+		triggerNetworkEvent("sb.c.hailtaxi", getPedsIdsArray(civilians));
 	} else {
 		civilians.forEach(function (civilian) {
 			civilian.hailTaxi();
@@ -2009,7 +2096,7 @@ addCommandHandler("ped_hailtaxi", function (cmdName, params) {
 	if (civilians.length > 1) {
 		outputText = `set ${civilians.length} peds to hail a taxi (using /${cmdName.toLowerCase()})`;
 	} else {
-		outputText = `set ${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ${getSkinFromParams(civilians[0].skin).name} ped to hail a taxi (using /${cmdName.toLowerCase()})`;
+		outputText = `set ${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ${(getSkinFromParams(String(civilians[0].skin), game.game) || { name: String(civilians[0].skin) }).name} ped to hail a taxi (using /${cmdName.toLowerCase()})`;
 	}
 
 	outputSandboxMessage(outputText);
@@ -2019,6 +2106,11 @@ addCommandHandler("ped_hailtaxi", function (cmdName, params) {
 // ----------------------------------------------------------------------------
 
 addCommandHandler("ped_resurrect", function (cmdName, params) {
+	if (thisGame == V_GAME_MAFIA_TWO) {
+		message(`The /${cmdName} command is not available on this game!`, errorMessageColour);
+		return false;
+	}
+
 	if (isParamsInvalid(params)) {
 		message(`Command: /${cmdName} <ped>`, syntaxMessageColour);
 		return false;
@@ -2028,7 +2120,7 @@ addCommandHandler("ped_resurrect", function (cmdName, params) {
 
 	let civilians = getCiviliansFromParams(splitParams[0]);
 
-	let outputText = "";
+	let outputText = ``;
 
 	if (civilians.length == 0) {
 		message("No peds found!", errorMessageColour);
@@ -2036,7 +2128,7 @@ addCommandHandler("ped_resurrect", function (cmdName, params) {
 	}
 
 	if (isConnected) {
-		triggerNetworkEvent("sb.c.resurrect", civilians);
+		triggerNetworkEvent("sb.c.resurrect", getPedsIdsArray(civilians));
 	} else {
 		civilians.forEach(function (civilian) {
 			civilian.resurrect();
@@ -2046,7 +2138,7 @@ addCommandHandler("ped_resurrect", function (cmdName, params) {
 	if (civilians.length > 1) {
 		outputText = `resurrected ${civilians.length} peds (using /${cmdName.toLowerCase()})`;
 	} else {
-		outputText = `resurrected ${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ${getSkinFromParams(civilians[0].skin).name} ped (using /${cmdName.toLowerCase()})`;
+		outputText = `resurrected ${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ${(getSkinFromParams(String(civilians[0].skin), game.game) || { name: String(civilians[0].skin) }).name} ped (using /${cmdName.toLowerCase()})`;
 	}
 
 	outputSandboxMessage(outputText);
@@ -2056,6 +2148,11 @@ addCommandHandler("ped_resurrect", function (cmdName, params) {
 // ----------------------------------------------------------------------------
 
 addCommandHandler("ped_coll", function (cmdName, params) {
+	if (thisGame == V_GAME_MAFIA_TWO) {
+		message(`The /${cmdName} command is not available on this game!`, errorMessageColour);
+		return false;
+	}
+
 	if (isParamsInvalid(params)) {
 		message(`Command: /${cmdName} <ped>`, syntaxMessageColour);
 		return false;
@@ -2066,7 +2163,7 @@ addCommandHandler("ped_coll", function (cmdName, params) {
 	let civilians = getCiviliansFromParams(splitParams[0]);
 	let collisionsEnabled = Number(splitParams[1]) || 0;
 
-	let outputText = "";
+	let outputText = ``;
 
 	if (civilians.length == 0) {
 		message("No peds found!", errorMessageColour);
@@ -2084,7 +2181,7 @@ addCommandHandler("ped_coll", function (cmdName, params) {
 	if (civilians.length > 1) {
 		outputText = `turned ${civilians.length} peds collisions ${(!!collisionsEnabled) ? "on" : "off"} (using /${cmdName.toLowerCase()})`;
 	} else {
-		outputText = `turned ${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ${getSkinFromParams(civilians[0].skin).name} ped collision ${(!!collisionsEnabled) ? "on" : "off"} (using /${cmdName.toLowerCase()})`;
+		outputText = `turned ${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ${(getSkinFromParams(String(civilians[0].skin), game.game) || { name: String(civilians[0].skin) }).name} ped collision ${(!!collisionsEnabled) ? "on" : "off"} (using /${cmdName.toLowerCase()})`;
 	}
 
 	outputSandboxMessage(outputText);
@@ -2093,9 +2190,10 @@ addCommandHandler("ped_coll", function (cmdName, params) {
 
 // ----------------------------------------------------------------------------
 
-function getCiviliansFromParams(params) {
+function getCiviliansFromParams(params = "") {
 	let civilians = getCivilians();
 	let selected = [];
+	params = String(params);
 
 	switch (params.toLowerCase()) {
 		case "last":
@@ -2116,7 +2214,7 @@ function getCiviliansFromParams(params) {
 		case "range":
 		case "near":
 		case "within":
-			selected.concat(getCiviliansInRange(localPlayer.position, 20.0));
+			selected = selected.concat(getCiviliansInRange(localPlayer.position, 20.0));
 			break;
 
 		case "a":
@@ -2134,10 +2232,10 @@ function getCiviliansFromParams(params) {
 			if (typeof civilians[Number(params)] != "undefined") {
 				selected.push(civilians[Number(params)]);
 			}
-			return [];
+			break;
 	}
 
-	return (selected.length > 0) ? selected : false;
+	return selected.filter((civilian) => civilian != null);
 }
 
 // ----------------------------------------------------------------------------
@@ -2148,184 +2246,8 @@ function getCivilians() {
 
 // ----------------------------------------------------------------------------
 
-addNetworkHandler("sb.c.wander", function (civilianId, wanderPath) {
-	makeCivilianWander(getElementFromId(civilianId), wanderPath);
-});
-
-// ----------------------------------------------------------------------------
-
-addNetworkHandler("sb.c.nogun", function (civilianId, wanderPath) {
-	civilian.clearWeapons();
-});
-
-// ----------------------------------------------------------------------------
-
-addNetworkHandler("sb.c.stay", function (civilianId, stayState) {
-	setCivilianStayInSamePlace(getElementFromId(civilianId), stayState);
-});
-
-// ----------------------------------------------------------------------------
-
-addNetworkHandler("sb.c.walkto", function (civilianId, position) {
-	makeCivilianWalkTo(getElementFromId(civilianId), position);
-});
-
-// ----------------------------------------------------------------------------
-
-addNetworkHandler("sb.c.walkfwd", function (civilianId, distance) {
-	let position = getPosInFrontOfPos(getElementFromId(civilianId).position, getElementFromId(civilianId).heading, distance);
-	makeCivilianWalkTo(getElementFromId(civilianId), position);
-});
-
-// ----------------------------------------------------------------------------
-
-addNetworkHandler("sb.c.runfwd", function (civilianId, distance) {
-	let position = getPosInFrontOfPos(getElementFromId(civilianId).position, getElementFromId(civilianId).heading, distance);
-	makeCivilianRunTo(getElementFromId(civilianId), position);
-});
-
-// ----------------------------------------------------------------------------
-
-addNetworkHandler("sb.c.sprintfwd", function (civilianId, distance) {
-	let position = getPosInFrontOfPos(getElementFromId(civilianId).position, getElementFromId(civilianId).heading, distance);
-	makeCivilianSprintTo(getElementFromId(civilianId), position);
-});
-
-// ----------------------------------------------------------------------------
-
-addNetworkHandler("sb.c.runto", function (civilianId, x, y, z) {
-	makeCivilianRunTo(getElementFromId(civilianId), x, y, z);
-});
-
-// ----------------------------------------------------------------------------
-
-addNetworkHandler("sb.c.crouch", function (civilianId, crouchState) {
-	getElementFromId(civilianId).crouching = crouchState;
-});
-
-// ----------------------------------------------------------------------------
-
-addNetworkHandler("sb.c.threat.add", function (civilianId, threatId) {
-	getElementFromId(civilianId).setThreatSearch(threatId);
-});
-
-
-// ----------------------------------------------------------------------------
-
-addNetworkHandler("sb.c.threat.clr", function (civilianId, threatId) {
-	getElementFromId(civilianId).setThreatSearch(threatId);
-});
-
-// ----------------------------------------------------------------------------
-
-addNetworkHandler("sb.c.threat.heed", function (civilianId, heedThreatState) {
-	getElementFromId(civilianId).clearThreatSearch();
-});
-
-// ----------------------------------------------------------------------------
-
-addNetworkHandler("sb.c.stat", function (civilianId, pedStat) {
-	getElementFromId(civilianId).setPedStats(pedStat);
-});
-
-// ----------------------------------------------------------------------------
-
-addNetworkHandler("sb.c.skin", function (civilianId, skinId) {
-	getElementFromId(civilianId).skin = skinId;
-});
-
-// ----------------------------------------------------------------------------
-
-addNetworkHandler("sb.c.pos", function (civilianId, position) {
-	getElementFromId(civilianId).position = position;
-});
-
-// ----------------------------------------------------------------------------
-
-addNetworkHandler("sb.c.lookat", function (civilianId, position, duration) {
-	getElementFromId(civilianId).lookat(position, duration);
-});
-
-// ----------------------------------------------------------------------------
-
-addNetworkHandler("sb.c.aimat", function (civilianId, elementId) {
-	getElementFromId(civilianId).pointGunAt(getElementFromId(elementId));
-});
-
-// ----------------------------------------------------------------------------
-
-addNetworkHandler("sb.c.walkstyle", function (civilianId, walkStyle) {
-	getElementFromId(civilianId).walkStyle = walkStyle;
-});
-
-// ----------------------------------------------------------------------------
-
-addNetworkHandler("sb.c.scale", function (civilian, scaleFactor) {
-	//civilians.forEach(function(civilian) {
-	//	/civilian.setData("sb.scale", scaleFactor);
-	//});
-});
-
-// ----------------------------------------------------------------------------
-
-addNetworkHandler("sb.c.warpintoveh", function (civilianId, vehicle, seatId) {
-	getElementFromId(civilianId).warpIntoVehicle(vehicle, seatId);
-});
-
-// ----------------------------------------------------------------------------
-
-addNetworkHandler("sb.c.enterveh", function (civilianId, vehicle, driver) {
-	getElementFromId(civilianId).enterVehicle(vehicle, driver);
-});
-
-// ----------------------------------------------------------------------------
-
-addNetworkHandler("sb.c.exitveh", function (civilianId) {
-	getElementFromId(civilianId).exitVehicle();
-});
-
-// ----------------------------------------------------------------------------
-
-addNetworkHandler("sb.c.god", function (civilianId) {
-	getElementFromId(civilianId).hailTaxi();
-});
-
-// ----------------------------------------------------------------------------
-
-addNetworkHandler("sb.c.hailtaxi", function (civilianId) {
-	getElementFromId(civilianId).invincible = godMode;
-	getElementFromId(civilianId).setProofs(godMode, godMode, godMode, godMode, godMode);
-});
-
-// ----------------------------------------------------------------------------
-
-addNetworkHandler("sb.c.gun", function (civilianId, weaponId, ammo, holdGun) {
-	getElementFromId(civilianId).giveWeapon(weaponId, ammo, holdGun);
-});
-
-
-// ----------------------------------------------------------------------------
-
-addNetworkHandler("sb.c.waitstate", function (civilianId, waitState, time) {
-	getElementFromId(civilianId).setWaitState(waitState, time);
-});
-
-// ----------------------------------------------------------------------------
-
-addNetworkHandler("sb.c.resurrect", function (civilianId) {
-	getElementFromId(civilianId).resurrect();
-});
-
-// ----------------------------------------------------------------------------
-
-addNetworkHandler("sb.c.jump", function (civilianId) {
-	getElementFromId(civilianId).jumping = true;
-});
-
-// ----------------------------------------------------------------------------
-
 function makeCivilianWander(civilian, wanderPath) {
-	if (game.game == GAME_GTA_IV) {
+	if (game.game == V_GAME_GTA_IV) {
 		natives.taskWanderStandard(civilian);
 	} else {
 		civilian.setWanderPath(wanderPath);
@@ -2362,7 +2284,8 @@ function makeCivilianSprintTo(civilian, position) {
 function getPedsIdsArray(peds) {
 	let tempArray = [];
 	for (let i in peds) {
-		tempArray.push((game.game == GAME_GTA_IV) ? natives.getNetworkIdFromPed(peds[i]) : peds[i].id);
+		// Element IDs, so the server can set element data on them for v-fixes
+		tempArray.push(peds[i].id);
 	}
 	return tempArray;
 }
@@ -2370,7 +2293,701 @@ function getPedsIdsArray(peds) {
 // ----------------------------------------------------------------------------
 
 function getPedFromId(pedId) {
-	return (game.game == GAME_GTA_IV) ? natives.getPedFromNetworkId(pedId) : getElementFromId(pedId);
+	return (game.game == V_GAME_GTA_IV) ? natives.getPedFromNetworkId(pedId) : getElementFromId(pedId);
 }
 
 // ----------------------------------------------------------------------------
+
+// Mafia 1 (MafiaC): a ped carries a model in both hands, like the crates in "Just for Relaxation". MafiaC only shows
+// it on the client that calls carryObject, so the server relays it to everyone and stores it as v.carry, which
+// v-fixes puts back when the ped streams in.
+addCommandHandler("ped_carry", function (cmdName, params) {
+	if (game.game != V_GAME_MAFIA_ONE) {
+		message(`The /${cmdName} command is not available on this game!`, errorMessageColour);
+		return false;
+	}
+
+	let splitParams = (isParamsInvalid(params)) ? [] : params.split(" ");
+	if (splitParams.length < 2) {
+		message(`Command: /${cmdName} <ped> <model/off> [offset x] [offset y] [offset z]`, syntaxMessageColour);
+		return false;
+	}
+
+	let civilians = getCiviliansFromParams(splitParams[0]);
+	if (!civilians || civilians.length == 0) {
+		message("No peds found!", errorMessageColour);
+		return false;
+	}
+
+	// Older MafiaC clients don't have carryObject
+	if (localPlayer == null || typeof localPlayer.carryObject != "function") {
+		message(`Your MafiaC client doesn't support carrying objects (needs a build with ped.carryObject)`, errorMessageColour);
+		return false;
+	}
+
+	// "<model|off> [x] [y] [z]". The model is null for "off".
+	let model = splitParams[1];
+	if (["off", "none", "stop", "0"].indexOf(model.toLowerCase()) != -1) {
+		model = null;
+	}
+	let x = Number(splitParams[2]) || 0.0;
+	let y = Number(splitParams[3]) || 0.0;
+	let z = Number(splitParams[4]) || 0.0;
+
+	if (isConnected) {
+		triggerNetworkEvent("sb.c.carry", getPedsIdsArray(civilians), model, x, y, z);
+	} else {
+		let failed = civilians.filter(function (civilian) {
+			if (civilian == null || typeof civilian.carryObject != "function") {
+				return true;
+			}
+
+			try {
+				if (model == null) {
+					civilian.stopCarryingObject();
+					return false;
+				}
+
+				return !civilian.carryObject(model, new Vec3(x, y, z));
+			} catch (error) {
+				console.warn(`[${thisResource.name}] Couldn't set carried object on ped ${civilian.id}: ${error.message}`);
+				return true;
+			}
+		});
+		if (failed.length > 0) {
+			message(`${failed.length} ped(s) couldn't carry that (bad model, in a vehicle, or already carrying something of the game's)`, errorMessageColour);
+		}
+	}
+
+	let target = (civilians.length > 1) ? `${civilians.length} peds` : `${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ped`;
+	outputSandboxMessage((model != null) ? `made ${target} carry ${model} (using /${cmdName.toLowerCase()})` : `made ${target} stop carrying (using /${cmdName.toLowerCase()})`);
+	return true;
+});
+
+// ----------------------------------------------------------------------------
+
+addCommandHandler("ped_anim", function (cmdName, params) {
+	if (game.game != V_GAME_MAFIA_ONE && game.game != V_GAME_MAFIA_TWO) {
+		message(`The /${cmdName} command is not available on this game!`, errorMessageColour);
+		return false;
+	}
+
+	let splitParams = (isParamsInvalid(params)) ? [] : params.split(" ");
+	if (splitParams.length < 2) {
+		message(`Command: /${cmdName} <ped> <animation>`, syntaxMessageColour);
+		return false;
+	}
+
+	let civilians = getCiviliansFromParams(splitParams[0]);
+	if (!civilians || civilians.length == 0) {
+		message("No peds found!", errorMessageColour);
+		return false;
+	}
+
+	let animName = splitParams[1];
+
+	if (isConnected) {
+		triggerNetworkEvent("sb.c.anim", getPedsIdsArray(civilians), animName);
+	} else {
+		civilians.forEach(function (civilian) {
+			civilian.playAnimation(animName);
+		});
+	}
+
+	let target = (civilians.length > 1) ? `${civilians.length} peds` : `${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ped`;
+	outputSandboxMessage(`played animation ${animName} on ${target} (using /${cmdName.toLowerCase()})`);
+	return true;
+});
+
+// ----------------------------------------------------------------------------
+
+addCommandHandler("ped_animstop", function (cmdName, params) {
+	if (game.game != V_GAME_MAFIA_ONE && game.game != V_GAME_MAFIA_TWO) {
+		message(`The /${cmdName} command is not available on this game!`, errorMessageColour);
+		return false;
+	}
+
+	if (isParamsInvalid(params)) {
+		message(`Command: /${cmdName} <ped> [animation]`, syntaxMessageColour);
+		return false;
+	}
+
+	let splitParams = params.split(" ");
+	let civilians = getCiviliansFromParams(splitParams[0]);
+	if (!civilians || civilians.length == 0) {
+		message("No peds found!", errorMessageColour);
+		return false;
+	}
+
+	let animName = splitParams[1] || null;
+
+	if (isConnected) {
+		triggerNetworkEvent("sb.c.animstop", getPedsIdsArray(civilians), animName);
+	} else {
+		civilians.forEach(function (civilian) {
+			if (animName != null) {
+				civilian.stopAnimation(animName);
+			} else {
+				civilian.stopAnimation();
+			}
+		});
+	}
+
+	let target = (civilians.length > 1) ? `${civilians.length} peds` : `${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ped`;
+	outputSandboxMessage(`stopped the animation of ${target} (using /${cmdName.toLowerCase()})`);
+	return true;
+});
+
+// ----------------------------------------------------------------------------
+
+addCommandHandler("ped_kill", function (cmdName, params) {
+	if (game.game != V_GAME_MAFIA_ONE && game.game != V_GAME_MAFIA_TWO) {
+		message(`The /${cmdName} command is not available on this game!`, errorMessageColour);
+		return false;
+	}
+
+	if (isParamsInvalid(params)) {
+		message(`Command: /${cmdName} <ped>`, syntaxMessageColour);
+		return false;
+	}
+
+	let splitParams = params.split(" ");
+	let civilians = getCiviliansFromParams(splitParams[0]);
+	if (!civilians || civilians.length == 0) {
+		message("No peds found!", errorMessageColour);
+		return false;
+	}
+
+	if (isConnected) {
+		triggerNetworkEvent("sb.c.kill", getPedsIdsArray(civilians));
+	} else {
+		civilians.forEach(function (civilian) {
+			civilian.kill();
+		});
+	}
+
+	let target = (civilians.length > 1) ? `${civilians.length} peds` : `${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ped`;
+	outputSandboxMessage(`killed ${target} (using /${cmdName.toLowerCase()})`);
+	return true;
+});
+
+// ----------------------------------------------------------------------------
+
+addCommandHandler("ped_revive", function (cmdName, params) {
+	if (game.game != V_GAME_MAFIA_TWO) {
+		message(`The /${cmdName} command is not available on this game!`, errorMessageColour);
+		return false;
+	}
+
+	if (isParamsInvalid(params)) {
+		message(`Command: /${cmdName} <ped>`, syntaxMessageColour);
+		return false;
+	}
+
+	let splitParams = params.split(" ");
+	let civilians = getCiviliansFromParams(splitParams[0]);
+	if (!civilians || civilians.length == 0) {
+		message("No peds found!", errorMessageColour);
+		return false;
+	}
+
+	if (isConnected) {
+		triggerNetworkEvent("sb.c.revive", getPedsIdsArray(civilians));
+	} else {
+		civilians.forEach(function (civilian) {
+			civilian.revive();
+		});
+	}
+
+	let target = (civilians.length > 1) ? `${civilians.length} peds` : `${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ped`;
+	outputSandboxMessage(`revived ${target} (using /${cmdName.toLowerCase()})`);
+	return true;
+});
+
+// ----------------------------------------------------------------------------
+
+addCommandHandler("ped_holster", function (cmdName, params) {
+	if (game.game != V_GAME_MAFIA_ONE && game.game != V_GAME_MAFIA_TWO) {
+		message(`The /${cmdName} command is not available on this game!`, errorMessageColour);
+		return false;
+	}
+
+	if (isParamsInvalid(params)) {
+		message(`Command: /${cmdName} <ped>`, syntaxMessageColour);
+		return false;
+	}
+
+	let splitParams = params.split(" ");
+	let civilians = getCiviliansFromParams(splitParams[0]);
+	if (!civilians || civilians.length == 0) {
+		message("No peds found!", errorMessageColour);
+		return false;
+	}
+
+	if (isConnected) {
+		triggerNetworkEvent("sb.c.holster", getPedsIdsArray(civilians));
+	} else {
+		civilians.forEach(function (civilian) {
+			civilian.holsterWeapon();
+		});
+	}
+
+	let target = (civilians.length > 1) ? `${civilians.length} peds` : `${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ped`;
+	outputSandboxMessage(`holstered the weapon of ${target} (using /${cmdName.toLowerCase()})`);
+	return true;
+});
+
+// ----------------------------------------------------------------------------
+
+addCommandHandler("ped_dropgun", function (cmdName, params) {
+	if (game.game != V_GAME_MAFIA_ONE && game.game != V_GAME_MAFIA_TWO) {
+		message(`The /${cmdName} command is not available on this game!`, errorMessageColour);
+		return false;
+	}
+
+	if (isParamsInvalid(params)) {
+		message(`Command: /${cmdName} <ped>`, syntaxMessageColour);
+		return false;
+	}
+
+	let splitParams = params.split(" ");
+	let civilians = getCiviliansFromParams(splitParams[0]);
+	if (!civilians || civilians.length == 0) {
+		message("No peds found!", errorMessageColour);
+		return false;
+	}
+
+	if (isConnected) {
+		triggerNetworkEvent("sb.c.dropgun", getPedsIdsArray(civilians));
+	} else {
+		civilians.forEach(function (civilian) {
+			civilian.dropWeapon();
+		});
+	}
+
+	let target = (civilians.length > 1) ? `${civilians.length} peds` : `${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ped`;
+	outputSandboxMessage(`dropped the weapon of ${target} (using /${cmdName.toLowerCase()})`);
+	return true;
+});
+
+// ----------------------------------------------------------------------------
+
+addCommandHandler("ped_reload", function (cmdName, params) {
+	if (game.game != V_GAME_MAFIA_ONE && game.game != V_GAME_MAFIA_TWO) {
+		message(`The /${cmdName} command is not available on this game!`, errorMessageColour);
+		return false;
+	}
+
+	if (isParamsInvalid(params)) {
+		message(`Command: /${cmdName} <ped>`, syntaxMessageColour);
+		return false;
+	}
+
+	let splitParams = params.split(" ");
+	let civilians = getCiviliansFromParams(splitParams[0]);
+	if (!civilians || civilians.length == 0) {
+		message("No peds found!", errorMessageColour);
+		return false;
+	}
+
+	if (isConnected) {
+		triggerNetworkEvent("sb.c.reload", getPedsIdsArray(civilians));
+	} else {
+		civilians.forEach(function (civilian) {
+			civilian.reloadWeapon();
+		});
+	}
+
+	let target = (civilians.length > 1) ? `${civilians.length} peds` : `${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ped`;
+	outputSandboxMessage(`reloaded the weapon of ${target} (using /${cmdName.toLowerCase()})`);
+	return true;
+});
+
+// ----------------------------------------------------------------------------
+
+addCommandHandler("ped_takegun", function (cmdName, params) {
+	if (game.game != V_GAME_MAFIA_ONE && game.game != V_GAME_MAFIA_TWO) {
+		message(`The /${cmdName} command is not available on this game!`, errorMessageColour);
+		return false;
+	}
+
+	let splitParams = (isParamsInvalid(params)) ? [] : params.split(" ");
+	if (splitParams.length < 2 || isNaN(splitParams[1])) {
+		message(`Command: /${cmdName} <ped> <weapon id>`, syntaxMessageColour);
+		return false;
+	}
+
+	let civilians = getCiviliansFromParams(splitParams[0]);
+	if (!civilians || civilians.length == 0) {
+		message("No peds found!", errorMessageColour);
+		return false;
+	}
+
+	let weaponId = Number(splitParams[1]);
+
+	if (isConnected) {
+		triggerNetworkEvent("sb.c.takegun", getPedsIdsArray(civilians), weaponId);
+	} else {
+		civilians.forEach(function (civilian) {
+			civilian.takeWeapon(weaponId);
+		});
+	}
+
+	let target = (civilians.length > 1) ? `${civilians.length} peds` : `${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ped`;
+	outputSandboxMessage(`took weapon ${weaponId} from ${target} (using /${cmdName.toLowerCase()})`);
+	return true;
+});
+
+// ----------------------------------------------------------------------------
+
+addCommandHandler("ped_headvisible", function (cmdName, params) {
+	if (game.game != V_GAME_MAFIA_ONE) {
+		message(`The /${cmdName} command is not available on this game!`, errorMessageColour);
+		return false;
+	}
+
+	let splitParams = (isParamsInvalid(params)) ? [] : params.split(" ");
+	if (splitParams.length < 2) {
+		message(`Command: /${cmdName} <ped> <1/0>`, syntaxMessageColour);
+		return false;
+	}
+
+	let civilians = getCiviliansFromParams(splitParams[0]);
+	if (!civilians || civilians.length == 0) {
+		message("No peds found!", errorMessageColour);
+		return false;
+	}
+
+	let state = !!(Number(splitParams[1]) || 0);
+
+	if (isConnected) {
+		triggerNetworkEvent("sb.c.headvisible", getPedsIdsArray(civilians), state);
+	} else {
+		civilians.forEach(function (civilian) {
+			civilian.headVisible = state;
+		});
+	}
+
+	let target = (civilians.length > 1) ? `${civilians.length} peds` : `${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ped`;
+	outputSandboxMessage(`turned the head of ${target} ${getOnOffText(state)} (using /${cmdName.toLowerCase()})`);
+	return true;
+});
+
+// ----------------------------------------------------------------------------
+
+addCommandHandler("ped_hat", function (cmdName, params) {
+	if (game.game != V_GAME_MAFIA_TWO) {
+		message(`The /${cmdName} command is not available on this game!`, errorMessageColour);
+		return false;
+	}
+
+	let splitParams = (isParamsInvalid(params)) ? [] : params.split(" ");
+	if (splitParams.length < 2) {
+		message(`Command: /${cmdName} <ped> <1/0>`, syntaxMessageColour);
+		return false;
+	}
+
+	let civilians = getCiviliansFromParams(splitParams[0]);
+	if (!civilians || civilians.length == 0) {
+		message("No peds found!", errorMessageColour);
+		return false;
+	}
+
+	let state = !!(Number(splitParams[1]) || 0);
+
+	if (isConnected) {
+		triggerNetworkEvent("sb.c.hat", getPedsIdsArray(civilians), state);
+	} else {
+		civilians.forEach(function (civilian) {
+			civilian.setHatVisible(state);
+		});
+	}
+
+	let target = (civilians.length > 1) ? `${civilians.length} peds` : `${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ped`;
+	outputSandboxMessage(`turned the hat of ${target} ${getOnOffText(state)} (using /${cmdName.toLowerCase()})`);
+	return true;
+});
+
+// ----------------------------------------------------------------------------
+
+addCommandHandler("ped_prop", function (cmdName, params) {
+	if (game.game != V_GAME_MAFIA_ONE) {
+		message(`The /${cmdName} command is not available on this game!`, errorMessageColour);
+		return false;
+	}
+
+	let splitParams = (isParamsInvalid(params)) ? [] : params.split(" ");
+	if (splitParams.length < 3 || isNaN(splitParams[1]) || isNaN(splitParams[2])) {
+		message(`Command: /${cmdName} <ped> <property id> <value>`, syntaxMessageColour);
+		return false;
+	}
+
+	let civilians = getCiviliansFromParams(splitParams[0]);
+	if (!civilians || civilians.length == 0) {
+		message("No peds found!", errorMessageColour);
+		return false;
+	}
+
+	let propertyId = Number(splitParams[1]);
+	let value = Number(splitParams[2]);
+
+	if (isConnected) {
+		triggerNetworkEvent("sb.c.prop", getPedsIdsArray(civilians), propertyId, value);
+	} else {
+		civilians.forEach(function (civilian) {
+			civilian.setProperty(propertyId, value);
+		});
+	}
+
+	let target = (civilians.length > 1) ? `${civilians.length} peds` : `${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ped`;
+	outputSandboxMessage(`set property ${propertyId} of ${target} to ${value} (using /${cmdName.toLowerCase()})`);
+	return true;
+});
+
+// ----------------------------------------------------------------------------
+
+addCommandHandler("ped_grenade", function (cmdName, params) {
+	if (game.game != V_GAME_MAFIA_ONE) {
+		message(`The /${cmdName} command is not available on this game!`, errorMessageColour);
+		return false;
+	}
+
+	if (isParamsInvalid(params)) {
+		message(`Command: /${cmdName} <ped>`, syntaxMessageColour);
+		return false;
+	}
+
+	let splitParams = params.split(" ");
+	let civilians = getCiviliansFromParams(splitParams[0]);
+	if (!civilians || civilians.length == 0) {
+		message("No peds found!", errorMessageColour);
+		return false;
+	}
+
+	let position = localPlayer.position;
+
+	if (isConnected) {
+		triggerNetworkEvent("sb.c.grenade", getPedsIdsArray(civilians), position);
+	} else {
+		civilians.forEach(function (civilian) {
+			civilian.throwGrenade(position);
+		});
+	}
+
+	let target = (civilians.length > 1) ? `${civilians.length} peds` : `${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ped`;
+	outputSandboxMessage(`made ${target} throw a grenade at them (using /${cmdName.toLowerCase()})`);
+	return true;
+});
+
+// ----------------------------------------------------------------------------
+
+addCommandHandler("ped_breath", function (cmdName, params) {
+	if (game.game != V_GAME_MAFIA_ONE) {
+		message(`The /${cmdName} command is not available on this game!`, errorMessageColour);
+		return false;
+	}
+
+	if (isParamsInvalid(params)) {
+		message(`Command: /${cmdName} <ped>`, syntaxMessageColour);
+		return false;
+	}
+
+	let splitParams = params.split(" ");
+	let civilians = getCiviliansFromParams(splitParams[0]);
+	if (!civilians || civilians.length == 0) {
+		message("No peds found!", errorMessageColour);
+		return false;
+	}
+
+	if (isConnected) {
+		triggerNetworkEvent("sb.c.breath", getPedsIdsArray(civilians));
+	} else {
+		civilians.forEach(function (civilian) {
+			civilian.breath();
+		});
+	}
+
+	let target = (civilians.length > 1) ? `${civilians.length} peds` : `${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ped`;
+	outputSandboxMessage(`made ${target} take a breath (using /${cmdName.toLowerCase()})`);
+	return true;
+});
+
+// ----------------------------------------------------------------------------
+
+addCommandHandler("ped_behavior", function (cmdName, params) {
+	if (game.game != V_GAME_MAFIA_ONE) {
+		message(`The /${cmdName} command is not available on this game!`, errorMessageColour);
+		return false;
+	}
+
+	let splitParams = (isParamsInvalid(params)) ? [] : params.split(" ");
+	if (splitParams.length < 2 || isNaN(splitParams[1])) {
+		message(`Command: /${cmdName} <ped> <behavior flags>`, syntaxMessageColour);
+		return false;
+	}
+
+	let civilians = getCiviliansFromParams(splitParams[0]);
+	if (!civilians || civilians.length == 0) {
+		message("No peds found!", errorMessageColour);
+		return false;
+	}
+
+	let behavior = Number(splitParams[1]);
+
+	if (isConnected) {
+		triggerNetworkEvent("sb.c.behavior", getPedsIdsArray(civilians), behavior);
+	} else {
+		civilians.forEach(function (civilian) {
+			civilian.setBehavior(behavior);
+		});
+	}
+
+	let target = (civilians.length > 1) ? `${civilians.length} peds` : `${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ped`;
+	outputSandboxMessage(`set the behavior of ${target} to ${behavior} (using /${cmdName.toLowerCase()})`);
+	return true;
+});
+
+// ----------------------------------------------------------------------------
+
+addCommandHandler("ped_shootat", function (cmdName, params) {
+	if (game.game != V_GAME_MAFIA_ONE && game.game != V_GAME_MAFIA_TWO) {
+		message(`The /${cmdName} command is not available on this game!`, errorMessageColour);
+		return false;
+	}
+
+	if (isParamsInvalid(params)) {
+		message(`Command: /${cmdName} <ped>`, syntaxMessageColour);
+		return false;
+	}
+
+	let splitParams = params.split(" ");
+	let civilians = getCiviliansFromParams(splitParams[0]);
+	if (!civilians || civilians.length == 0) {
+		message("No peds found!", errorMessageColour);
+		return false;
+	}
+
+	let position = localPlayer.position;
+
+	if (isConnected) {
+		triggerNetworkEvent("sb.c.shootat", getPedsIdsArray(civilians), position);
+	} else {
+		civilians.forEach(function (civilian) {
+			civilian.shootAt(position);
+		});
+	}
+
+	let target = (civilians.length > 1) ? `${civilians.length} peds` : `${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ped`;
+	outputSandboxMessage(`made ${target} shoot at them (using /${cmdName.toLowerCase()})`);
+	return true;
+});
+
+// ----------------------------------------------------------------------------
+
+addCommandHandler("ped_lookatme", function (cmdName, params) {
+	if (game.game != V_GAME_MAFIA_TWO) {
+		message(`The /${cmdName} command is not available on this game!`, errorMessageColour);
+		return false;
+	}
+
+	if (isParamsInvalid(params)) {
+		message(`Command: /${cmdName} <ped>`, syntaxMessageColour);
+		return false;
+	}
+
+	let splitParams = params.split(" ");
+	let civilians = getCiviliansFromParams(splitParams[0]);
+	if (!civilians || civilians.length == 0) {
+		message("No peds found!", errorMessageColour);
+		return false;
+	}
+
+	let position = localPlayer.position;
+
+	if (isConnected) {
+		triggerNetworkEvent("sb.c.lookat", getPedsIdsArray(civilians), position);
+	} else {
+		civilians.forEach(function (civilian) {
+			civilian.lookAt(position);
+		});
+	}
+
+	let target = (civilians.length > 1) ? `${civilians.length} peds` : `${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ped`;
+	outputSandboxMessage(`made ${target} look at them (using /${cmdName.toLowerCase()})`);
+	return true;
+});
+
+// ----------------------------------------------------------------------------
+
+addCommandHandler("ped_walkto", function (cmdName, params) {
+	if (game.game != V_GAME_MAFIA_TWO) {
+		message(`The /${cmdName} command is not available on this game!`, errorMessageColour);
+		return false;
+	}
+
+	if (isParamsInvalid(params)) {
+		message(`Command: /${cmdName} <ped>`, syntaxMessageColour);
+		return false;
+	}
+
+	let splitParams = params.split(" ");
+	let civilians = getCiviliansFromParams(splitParams[0]);
+	if (!civilians || civilians.length == 0) {
+		message("No peds found!", errorMessageColour);
+		return false;
+	}
+
+	let position = localPlayer.position;
+
+	if (isConnected) {
+		triggerNetworkEvent("sb.c.walkto", getPedsIdsArray(civilians), position);
+	} else {
+		civilians.forEach(function (civilian) {
+			civilian.walkTo(position);
+		});
+	}
+
+	let target = (civilians.length > 1) ? `${civilians.length} peds` : `${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ped`;
+	outputSandboxMessage(`made ${target} walk to them (using /${cmdName.toLowerCase()})`);
+	return true;
+});
+
+// ----------------------------------------------------------------------------
+
+addCommandHandler("ped_stop", function (cmdName, params) {
+	if (game.game != V_GAME_MAFIA_ONE && game.game != V_GAME_MAFIA_TWO) {
+		message(`The /${cmdName} command is not available on this game!`, errorMessageColour);
+		return false;
+	}
+
+	if (isParamsInvalid(params)) {
+		message(`Command: /${cmdName} <ped>`, syntaxMessageColour);
+		return false;
+	}
+
+	let splitParams = params.split(" ");
+	let civilians = getCiviliansFromParams(splitParams[0]);
+	if (!civilians || civilians.length == 0) {
+		message("No peds found!", errorMessageColour);
+		return false;
+	}
+
+	if (isConnected) {
+		triggerNetworkEvent("sb.c.stop", getPedsIdsArray(civilians));
+	} else {
+		civilians.forEach(function (civilian) {
+			if (game.game == V_GAME_MAFIA_ONE) {
+				civilian.idle();
+			} else {
+				civilian.stop();
+			}
+		});
+	}
+
+	let target = (civilians.length > 1) ? `${civilians.length} peds` : `${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ped`;
+	outputSandboxMessage(`stopped ${target} (using /${cmdName.toLowerCase()})`);
+	return true;
+});
+
+// ----------------------------------------------------------------------------
+

@@ -43,3 +43,10 @@ let civilianFlipOffDistance = [null, 2, 2, 2, 2, 2, 2];
 let customTrainsEnabled = true;
 
 // ----------------------------------------------------------------------------
+// ----------------------------------------------------------------------------
+
+// v-fixes applies element changes from element data (v.* keys). One-off actions (explode, kill, play anim, etc) are
+// set and then removed after this long (ms), so they aren't applied again when the element streams in later.
+let actionDataRemoveDelay = 1000;
+
+// ----------------------------------------------------------------------------

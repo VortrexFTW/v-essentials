@@ -18,8 +18,13 @@ addNetworkHandler(`sb.w.time`, function (client, hour, minute) {
 
 	let outputMessage = ``;
 
-	game.time.hour = hour;
-	game.time.minute = minute;
+	if (server.game == V_GAME_MAFIA_ONE || server.game == V_GAME_MAFIA_TWO) {
+		// MafiaC has no server-side time, so each client sets it
+		triggerNetworkEvent(`sb.w.time`, null, hour, minute);
+	} else {
+		game.time.hour = hour;
+		game.time.minute = minute;
+	}
 
 	outputMessage = `set the time to ${makeReadableTime(hour, minute)}`;
 	outputSandboxMessage(client, outputMessage);
@@ -155,6 +160,90 @@ addNetworkHandler(`sb.w.trafficdensity`, function (client, density) {
 
 	outputMessage = `set traffic density to ` + String(density);
 	outputSandboxMessage(client, outputMessage);
+});
+
+// ----------------------------------------------------------------------------
+
+addNetworkHandler(`sb.w.door`, function (client, doorName, state, flag1, flag2) {
+	triggerNetworkEvent(`sb.w.door`, null, doorName, state, flag1, flag2);
+});
+
+// ----------------------------------------------------------------------------
+
+addNetworkHandler(`sb.w.doorangle`, function (client, doorName, angle) {
+	triggerNetworkEvent(`sb.w.doorangle`, null, doorName, angle);
+});
+
+// ----------------------------------------------------------------------------
+
+addNetworkHandler(`sb.w.bridge`, function (client, bridgeName, state) {
+	triggerNetworkEvent(`sb.w.bridge`, null, bridgeName, state);
+});
+
+// ----------------------------------------------------------------------------
+
+addNetworkHandler(`sb.w.actorstate`, function (client, actorName, state) {
+	triggerNetworkEvent(`sb.w.actorstate`, null, actorName, state);
+});
+
+// ----------------------------------------------------------------------------
+
+addNetworkHandler(`sb.w.actoractstate`, function (client, actorName, state) {
+	triggerNetworkEvent(`sb.w.actoractstate`, null, actorName, state);
+});
+
+// ----------------------------------------------------------------------------
+
+addNetworkHandler(`sb.w.actorunload`, function (client, actorName) {
+	triggerNetworkEvent(`sb.w.actorunload`, null, actorName);
+});
+
+// ----------------------------------------------------------------------------
+
+addNetworkHandler(`sb.w.citypart`, function (client, streamingLine) {
+	triggerNetworkEvent(`sb.w.citypart`, null, streamingLine);
+});
+
+// ----------------------------------------------------------------------------
+
+addNetworkHandler(`sb.w.weather`, function (client, weatherName) {
+	if (!client.administrator) {
+		messageClient(`You must be an administrator to change this!`, client, errorMessageColour);
+		return false;
+	}
+
+	triggerNetworkEvent(`sb.w.weather`, null, weatherName);
+});
+
+// ----------------------------------------------------------------------------
+
+addNetworkHandler(`sb.w.winter`, function (client, state) {
+	if (!client.administrator) {
+		messageClient(`You must be an administrator to change this!`, client, errorMessageColour);
+		return false;
+	}
+
+	triggerNetworkEvent(`sb.w.winter`, null, state);
+	outputSandboxMessage(client, `${(state) ? `made it` : `ended`} winter`);
+});
+
+// ----------------------------------------------------------------------------
+
+// Made on the server so there's only one explosion
+addNetworkHandler(`sb.w.explosion`, function (client, position, radius, force) {
+	game.createExplosion(position, radius, force);
+});
+
+// ----------------------------------------------------------------------------
+
+addNetworkHandler(`sb.w.map`, function (client, mapName) {
+	if (!client.administrator) {
+		messageClient(`You must be an administrator to change this!`, client, errorMessageColour);
+		return false;
+	}
+
+	outputSandboxMessage(client, `changed the map to ${mapName}`);
+	game.changeMap(mapName);
 });
 
 // ----------------------------------------------------------------------------

@@ -150,7 +150,7 @@ addCommandHandler(`gotopos`, function (cmdName, params, client) {
 // ----------------------------------------------------------------------------
 
 addNetworkHandler(`sb.p.skin`, function (client, skin, position, heading) {
-	if (server.game == GAME_GTA_IV) {
+	if (server.game == V_GAME_GTA_IV) {
 		spawnPlayer(client, position, heading, skin);
 	} else {
 		client.player.modelIndex = skin;
@@ -160,8 +160,18 @@ addNetworkHandler(`sb.p.skin`, function (client, skin, position, heading) {
 
 // ----------------------------------------------------------------------------
 
-addNetworkHandler(`sb.p.hp`, function (client, clientId, health) {
-	triggerNetworkEvent(`sb.p.hp`, null, clientId, health);
+addNetworkHandler(`sb.p.hp`, function (client, playerId, health) {
+	let ped = getElementFromId(playerId);
+	if (ped == null) {
+		return false;
+	}
+
+	ped.setData(`v.health`, Number(health), true);
+	setTimeout(function () {
+		if (ped.id != -1 && ped.getData(`v.health`) != null) {
+			ped.removeData(`v.health`);
+		}
+	}, actionDataRemoveDelay);
 });
 
 // ----------------------------------------------------------------------------
@@ -172,14 +182,34 @@ addNetworkHandler(`sb.p.scale`, function (client, clientId, scaleFactor) {
 
 // ----------------------------------------------------------------------------
 
-addNetworkHandler(`sb.p.ar`, function (client, clientId, armour) {
-	triggerNetworkEvent(`sb.p.ar`, null, clientId, armour);
+addNetworkHandler(`sb.p.ar`, function (client, playerId, armour) {
+	let ped = getElementFromId(playerId);
+	if (ped == null) {
+		return false;
+	}
+
+	ped.setData(`v.armour`, Number(armour), true);
+	setTimeout(function () {
+		if (ped.id != -1 && ped.getData(`v.armour`) != null) {
+			ped.removeData(`v.armour`);
+		}
+	}, actionDataRemoveDelay);
 });
 
 // ----------------------------------------------------------------------------
 
 addNetworkHandler(`sb.p.limb`, function (client, bodyPartId) {
-	triggerNetworkEvent(`sb.p.limb`, null, client, bodyPartId);
+	if (client.player == null) {
+		return false;
+	}
+
+	let ped = client.player;
+	ped.setData(`v.removeBodyPart`, bodyPartId, true);
+	setTimeout(function () {
+		if (ped.id != -1 && ped.getData(`v.removeBodyPart`) != null) {
+			ped.removeData(`v.removeBodyPart`);
+		}
+	}, actionDataRemoveDelay);
 });
 
 // ----------------------------------------------------------------------------
@@ -190,14 +220,19 @@ addNetworkHandler(`sb.p.limb`, function (client, bodyPartId) {
 
 // ----------------------------------------------------------------------------
 
-addNetworkHandler(`sb.p.god`, function (client, clientID, godMode) {
-	triggerNetworkEvent(`sb.p.god`, null, clientID, godMode);
+addNetworkHandler(`sb.p.god`, function (client, playerId, godMode) {
+	let ped = getElementFromId(playerId);
+	if (ped == null) {
+		return false;
+	}
+
+	ped.setData(`v.invincible`, godMode, true);
 });
 
 // ----------------------------------------------------------------------------
 
 addCommandHandler(`underwater`, function (cmdName, params, client) {
-	if (game.game == GAME_GTA_SA) {
+	if (game.game == V_GAME_GTA_SA) {
 		let skin = client.player.modelIndex;
 		destroyElement(client.player);
 		spawnPlayer(client, new Vec3(2729.91, -2592.13, -12.508), skin);
@@ -238,25 +273,52 @@ addCommandHandler("god", function (command, params, client) {
 // ----------------------------------------------------------------------------
 
 addNetworkHandler(`sb.p.walkstyle`, function (client, walkStyle) {
-	triggerNetworkEvent(`sb.p.walkstyle`, null, client.player.id, walkStyle);
+	if (client.player == null) {
+		return false;
+	}
+	// GTA IV uses anim group names, the others use IDs
+	client.player.setData(`v.walkStyle`, (isNaN(walkStyle)) ? walkStyle : Number(walkStyle), true);
 });
 
 // ----------------------------------------------------------------------------
 
 addNetworkHandler(`sb.p.helmet`, function (client, helmetState) {
-	triggerNetworkEvent(`sb.p.helmet`, null, client.player.id, helmetState);
+	if (client.player == null) {
+		return false;
+	}
+	client.player.setData(`v.helmet`, helmetState, true);
 });
 
 // ----------------------------------------------------------------------------
 
-addNetworkHandler(`sb.p.lookat`, function (client, x, y, z) {
-	triggerNetworkEvent(`sb.p.lookat`, null, client.player.id, x, y, z);
+addNetworkHandler(`sb.p.lookat`, function (client, position) {
+	if (client.player == null) {
+		return false;
+	}
+
+	let ped = client.player;
+	ped.setData(`v.lookAt`, [position.x, position.y, position.z], true);
+	setTimeout(function () {
+		if (ped.id != -1 && ped.getData(`v.lookAt`) != null) {
+			ped.removeData(`v.lookAt`);
+		}
+	}, actionDataRemoveDelay);
 });
 
 // ----------------------------------------------------------------------------
 
 addNetworkHandler(`sb.p.veh.enter`, function (client, vehicleID, driver) {
-	triggerNetworkEvent(`sb.p.veh.enter`, null, client.player.id, vehicleID, driver);
+	if (client.player == null) {
+		return false;
+	}
+
+	let ped = client.player;
+	ped.setData(`v.enterVehicle`, [vehicleID, driver], true);
+	setTimeout(function () {
+		if (ped.id != -1 && ped.getData(`v.enterVehicle`) != null) {
+			ped.removeData(`v.enterVehicle`);
+		}
+	}, actionDataRemoveDelay);
 });
 
 // ----------------------------------------------------------------------------
@@ -268,6 +330,240 @@ addNetworkHandler(`sb.p.fatness`, function (client, player, fatness) {
 // ----------------------------------------------------------------------------
 
 addNetworkHandler(`sb.p.walkStyle`, function (client, walkStyle) {
-	client.player.setData("v.walkStyle", walkStyle, true);
-	triggerNetworkEvent(`sb.p.walkStyle`, null, client, walkStyle);
+	if (client.player == null) {
+		return false;
+	}
+	// GTA IV uses anim group names, the others use IDs
+	client.player.setData(`v.walkStyle`, (isNaN(walkStyle)) ? walkStyle : Number(walkStyle), true);
 });
+
+// ----------------------------------------------------------------------------
+
+addNetworkHandler(`sb.p.carry`, function (client, model, x, y, z) {
+	if (client.player == null) {
+		return;
+	}
+
+	// v-fixes carries it (and puts it back when the player streams in)
+	if (model == null) {
+		if (client.player.getData(`v.carry`) != null) {
+			client.player.removeData(`v.carry`);
+		}
+	} else {
+		client.player.setData(`v.carry`, [model, x, y, z], true);
+	}
+});
+
+// ----------------------------------------------------------------------------
+
+addNetworkHandler(`sb.p.anim`, function (client, animName) {
+	if (client.player == null) {
+		return false;
+	}
+
+	let ped = client.player;
+	ped.setData(`v.anim`, animName, true);
+	setTimeout(function () {
+		if (ped.id != -1 && ped.getData(`v.anim`) != null) {
+			ped.removeData(`v.anim`);
+		}
+	}, actionDataRemoveDelay);
+});
+
+// ----------------------------------------------------------------------------
+
+addNetworkHandler(`sb.p.animstop`, function (client, animName) {
+	if (client.player == null) {
+		return false;
+	}
+
+	let ped = client.player;
+	// true stops any animation
+	ped.setData(`v.stopAnim`, (animName != null) ? animName : true, true);
+	setTimeout(function () {
+		if (ped.id != -1 && ped.getData(`v.stopAnim`) != null) {
+			ped.removeData(`v.stopAnim`);
+		}
+	}, actionDataRemoveDelay);
+});
+
+// ----------------------------------------------------------------------------
+
+addNetworkHandler(`sb.p.kill`, function (client) {
+	if (client.player == null) {
+		return false;
+	}
+
+	let ped = client.player;
+	ped.setData(`v.kill`, true, true);
+	setTimeout(function () {
+		if (ped.id != -1 && ped.getData(`v.kill`) != null) {
+			ped.removeData(`v.kill`);
+		}
+	}, actionDataRemoveDelay);
+});
+
+// ----------------------------------------------------------------------------
+
+addNetworkHandler(`sb.p.revive`, function (client) {
+	if (client.player == null) {
+		return false;
+	}
+
+	let ped = client.player;
+	ped.setData(`v.revive`, true, true);
+	setTimeout(function () {
+		if (ped.id != -1 && ped.getData(`v.revive`) != null) {
+			ped.removeData(`v.revive`);
+		}
+	}, actionDataRemoveDelay);
+});
+
+// ----------------------------------------------------------------------------
+
+addNetworkHandler(`sb.p.holster`, function (client) {
+	if (client.player == null) {
+		return false;
+	}
+
+	// Handled by v-fixes
+	triggerNetworkEvent(`v.holsterWeapon`, null, client.player.id);
+});
+
+// ----------------------------------------------------------------------------
+
+addNetworkHandler(`sb.p.dropgun`, function (client) {
+	if (client.player == null) {
+		return false;
+	}
+
+	let ped = client.player;
+	ped.setData(`v.dropWeapon`, true, true);
+	setTimeout(function () {
+		if (ped.id != -1 && ped.getData(`v.dropWeapon`) != null) {
+			ped.removeData(`v.dropWeapon`);
+		}
+	}, actionDataRemoveDelay);
+});
+
+// ----------------------------------------------------------------------------
+
+addNetworkHandler(`sb.p.reload`, function (client) {
+	if (client.player == null) {
+		return false;
+	}
+
+	let ped = client.player;
+	ped.setData(`v.reloadWeapon`, true, true);
+	setTimeout(function () {
+		if (ped.id != -1 && ped.getData(`v.reloadWeapon`) != null) {
+			ped.removeData(`v.reloadWeapon`);
+		}
+	}, actionDataRemoveDelay);
+});
+
+// ----------------------------------------------------------------------------
+
+addNetworkHandler(`sb.p.nogun`, function (client) {
+	if (client.player == null) {
+		return false;
+	}
+
+	let ped = client.player;
+
+	// So it isn't given back when the player streams in
+	if (ped.getData(`v.weapon`) != null) {
+		ped.removeData(`v.weapon`);
+	}
+
+	ped.setData(`v.clearWeapons`, true, true);
+	setTimeout(function () {
+		if (ped.id != -1 && ped.getData(`v.clearWeapons`) != null) {
+			ped.removeData(`v.clearWeapons`);
+		}
+	}, actionDataRemoveDelay);
+});
+
+// ----------------------------------------------------------------------------
+
+addNetworkHandler(`sb.p.takegun`, function (client, weaponId) {
+	if (client.player == null) {
+		return false;
+	}
+
+	let ped = client.player;
+	ped.setData(`v.takeWeapon`, weaponId, true);
+	setTimeout(function () {
+		if (ped.id != -1 && ped.getData(`v.takeWeapon`) != null) {
+			ped.removeData(`v.takeWeapon`);
+		}
+	}, actionDataRemoveDelay);
+});
+
+// ----------------------------------------------------------------------------
+
+addNetworkHandler(`sb.p.headvisible`, function (client, state) {
+	if (client.player == null) {
+		return false;
+	}
+	client.player.setData(`v.headVisible`, state, true);
+});
+
+// ----------------------------------------------------------------------------
+
+addNetworkHandler(`sb.p.hat`, function (client, state) {
+	if (client.player == null) {
+		return false;
+	}
+	client.player.setData(`v.hatVisible`, state, true);
+});
+
+// ----------------------------------------------------------------------------
+
+addNetworkHandler(`sb.p.prop`, function (client, propertyId, value) {
+	if (client.player == null) {
+		return false;
+	}
+
+	let ped = client.player;
+	ped.setData(`v.property`, [propertyId, value], true);
+	setTimeout(function () {
+		if (ped.id != -1 && ped.getData(`v.property`) != null) {
+			ped.removeData(`v.property`);
+		}
+	}, actionDataRemoveDelay);
+});
+
+// ----------------------------------------------------------------------------
+
+addNetworkHandler(`sb.p.grenade`, function (client, position) {
+	if (client.player == null) {
+		return false;
+	}
+
+	let ped = client.player;
+	ped.setData(`v.throwGrenade`, [position.x, position.y, position.z], true);
+	setTimeout(function () {
+		if (ped.id != -1 && ped.getData(`v.throwGrenade`) != null) {
+			ped.removeData(`v.throwGrenade`);
+		}
+	}, actionDataRemoveDelay);
+});
+
+// ----------------------------------------------------------------------------
+
+addNetworkHandler(`sb.p.breath`, function (client) {
+	if (client.player == null) {
+		return false;
+	}
+
+	let ped = client.player;
+	ped.setData(`v.breath`, true, true);
+	setTimeout(function () {
+		if (ped.id != -1 && ped.getData(`v.breath`) != null) {
+			ped.removeData(`v.breath`);
+		}
+	}, actionDataRemoveDelay);
+});
+
+// ----------------------------------------------------------------------------
