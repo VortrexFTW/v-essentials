@@ -3,6 +3,13 @@
 // ----------------------------------------------------------------------------
 
 let scriptConfig = null;
+let configFileName = "config.json"; // Local config file (gitignored, not committed). Missing values are filled in with the defaults below
+
+// Defaults used to fill in anything missing from the config file
+let defaultEnableEmoji = true;
+let defaultEnableTranslator = true;
+let defaultEmailAddress = "example@example.com";
+let defaultLanguageName = "EN";
 
 // ----------------------------------------------------------------------------
 
@@ -13,12 +20,44 @@ let actionColour = toColour(177, 156, 217, 255);
 // ----------------------------------------------------------------------------
 
 bindEventHandler("OnResourceStart", thisResource, (event, client) => {
-	let configFile = loadTextFile("config.json");
-	scriptConfig = JSON.parse(configFile);
-	if (!scriptConfig) {
-		console.log(`[${thisResource.name}]: Could not load config.json. Resource stopping ...`);
-		thisResource.stop();
-		return false;
+	// Load the config. A missing file is created with the defaults.
+	let configFile = loadTextFile(configFileName);
+	let isNewConfig = (configFile == null || configFile == "");
+	if (isNewConfig) {
+		console.log(`[${thisResource.name}] ${configFileName} not found. A new one will be created ...`);
+		scriptConfig = {};
+	} else {
+		scriptConfig = JSON.parse(configFile);
+		if (scriptConfig == null) {
+			console.error(`[${thisResource.name}] Could not parse ${configFileName}. Resource stopping ...`);
+			thisResource.stop();
+			return false;
+		}
+	}
+
+	// Fill in any missing config values with defaults, and save the config file if anything changed
+	let oldConfig = JSON.stringify(scriptConfig, null, '\t');
+
+	if (typeof scriptConfig.enableEmoji == "undefined") {
+		scriptConfig.enableEmoji = defaultEnableEmoji;
+	}
+
+	if (typeof scriptConfig.enableTranslator == "undefined") {
+		scriptConfig.enableTranslator = defaultEnableTranslator;
+	}
+
+	if (typeof scriptConfig.emailAddress == "undefined") {
+		scriptConfig.emailAddress = defaultEmailAddress;
+	}
+
+	if (typeof scriptConfig.defaultLanguage == "undefined") {
+		scriptConfig.defaultLanguage = defaultLanguageName;
+	}
+
+	let newConfig = JSON.stringify(scriptConfig, null, '\t');
+	if (oldConfig != newConfig || isNewConfig) {
+		console.log(`[${thisResource.name}] Fixed missing config stuff`);
+		saveTextFile(configFileName, newConfig);
 	}
 
 	console.log(`[${thisResource.name}]: Resource started! (Emoji ${(scriptConfig.enableEmoji == true) ? "enabled" : "disabled"}`);
@@ -944,3 +983,5 @@ let emojiReplaceString = [
 	[":(", "☹️"],
 	[":|", "😐"],
 ];
+
+// ----------------------------------------------------------------------------

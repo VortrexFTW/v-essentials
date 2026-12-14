@@ -1,9 +1,3 @@
-
-v-admin/config.json
-v-chat/config.json
-v-weather/config.json
-v-time/config.json
-v-servernames/config.json
-v-randomtips/config.json
-v-spawnprotect/config.json
-v-translate/config.json
+# Local resource configs (may contain private server settings). Created on first start, with defaults filled in by each resource
+*/config.json
+*/config.corrupted.json

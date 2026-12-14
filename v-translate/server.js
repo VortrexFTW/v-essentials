@@ -3,6 +3,11 @@
 // ----------------------------------------------------------------------------
 
 let scriptConfig = null;
+let configFileName = "config.json"; // Local config file (gitignored, not committed). Missing values are filled in with the defaults below
+
+// Defaults used to fill in anything missing from the config file
+let defaultEmailAddress = "example@example.com";
+let defaultLanguageName = "EN";
 let defaultLanguageId = 28;
 
 // ----------------------------------------------------------------------------
@@ -191,11 +196,36 @@ addEventHandler("OnPlayerJoined", function (event, client) {
 // ----------------------------------------------------------------------------
 
 bindEventHandler("OnResourceStart", thisResource, function (event, resource) {
-	scriptConfig = loadResourceConfig();
-	if (!scriptConfig) {
-		console.log(`[${thisResource.name}]: Resource config.json could not be loaded. Resource stopping ...`);
-		thisResource.stop();
-		return false;
+	// Load the config. A missing file is created with the defaults.
+	let configFile = loadTextFile(configFileName);
+	let isNewConfig = (configFile == null || configFile == "");
+	if (isNewConfig) {
+		console.log(`[${thisResource.name}] ${configFileName} not found. A new one will be created ...`);
+		scriptConfig = {};
+	} else {
+		scriptConfig = JSON.parse(configFile);
+		if (scriptConfig == null) {
+			console.error(`[${thisResource.name}] Could not parse ${configFileName}. Resource stopping ...`);
+			thisResource.stop();
+			return false;
+		}
+	}
+
+	// Fill in any missing config values with defaults, and save the config file if anything changed
+	let oldConfig = JSON.stringify(scriptConfig, null, '\t');
+
+	if (typeof scriptConfig.emailAddress == "undefined") {
+		scriptConfig.emailAddress = defaultEmailAddress;
+	}
+
+	if (typeof scriptConfig.defaultLanguage == "undefined") {
+		scriptConfig.defaultLanguage = defaultLanguageName;
+	}
+
+	let newConfig = JSON.stringify(scriptConfig, null, '\t');
+	if (oldConfig != newConfig || isNewConfig) {
+		console.log(`[${thisResource.name}] Fixed missing config stuff`);
+		saveTextFile(configFileName, newConfig);
 	}
 
 	defaultLanguageId = getLanguageIdFromParams(scriptConfig.defaultLanguage) || 28;
@@ -336,19 +366,6 @@ String.prototype.format = function () {
 		a = a.replace("{" + String(i) + "}", arguments[i]);
 	}
 	return a;
-}
-
-// ----------------------------------------------------------------------------
-
-function loadResourceConfig() {
-	let configFile = loadTextFile("config.json");
-
-	let tempScriptConfig = JSON.parse(configFile);
-	if (!tempScriptConfig) {
-		return false;
-	}
-
-	return tempScriptConfig;
 }
 
 // ----------------------------------------------------------------------------
