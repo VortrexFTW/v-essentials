@@ -49,6 +49,10 @@ addNetworkHandler("OnPedEnteredVehicleEx", function (client, pedId, vehicleId, s
 	}
 
 	ped.setData("v.seat", seat);
+	// MafiaC drops a carried object when the ped gets in a car
+	if (ped.getData("v.carry") != null) {
+		ped.removeData("v.carry");
+	}
 	triggerEvent("OnPedEnteredVehicleEx", ped, ped, vehicle, seat);
 
 	console.log(`[${thisResource.name}] Ped ${ped.id} entered vehicle ${vehicle.id} in seat ${seat}`);
@@ -194,6 +198,11 @@ addNetworkHandler("OnPedDeathEx", function (client, pedId) {
 
 	if (ped.syncer != client) {
 		return;
+	}
+
+	// MafiaC drops a carried object on death, so don't put it back when the ped streams in or respawns
+	if (ped.getData("v.carry") != null) {
+		ped.removeData("v.carry");
 	}
 
 	triggerEvent("OnPedDeathEx", ped, ped);

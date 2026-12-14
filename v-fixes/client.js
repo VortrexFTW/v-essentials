@@ -2,6 +2,21 @@
 
 // ===========================================================================
 
+// Games
+const V_GAME_GTA_III = 1;
+const V_GAME_GTA_VC = 2;
+const V_GAME_GTA_SA = 3;
+const V_GAME_GTA_UG = 4;
+const V_GAME_GTA_IV = 5;
+const V_GAME_GTA_IV_EFLC = 6;
+const V_GAME_GTA_V = 50;
+const V_GAME_MAFIA_ONE = 10;
+const V_GAME_MAFIA_TWO = 11;
+const V_GAME_MAFIA_THREE = 12;
+const V_GAME_MAFIA_ONE_DE = 13;
+
+// ===========================================================================
+
 addEvent("OnPedEnteredSphereEx", 2);
 addEvent("OnPedExitedSphereEx", 2);
 addEvent("OnPedEnteredVehicleEx", 3); // Called when ped finishes entering vehicle (built-in onPedEnterVehicle is called when they start entering)
@@ -34,19 +49,46 @@ let weaponAmmo = 0;
 let busted = false;
 let sniperMode = false;
 
-// ===========================================================================
+// Mafia 1 (MafiaC) carried objects (v.carry). The game drops a carried object whenever the ped's game human is
+// recreated (stream in, respawn, skin change), and carryObject fails if the human isn't spawned yet, so synced
+// carries are checked on this interval and put back if they're missing.
+let carryCheckEnabled = true;
+let carryCheckInterval = 500; // ms
 
-// Games
-const V_GAME_GTA_III = 1;
-const V_GAME_GTA_VC = 2;
-const V_GAME_GTA_SA = 3;
-const V_GAME_GTA_IV = 5;
-const V_GAME_GTA_IV_EFLC = 6;
-const V_GAME_GTA_V = 50;
-const V_GAME_MAFIA_ONE = 10;
-const V_GAME_MAFIA_TWO = 11;
-const V_GAME_MAFIA_THREE = 12;
-const V_GAME_MAFIA_ONE_DE = 13;
+let appliedCarry = {}; // Ped ID -> the v.carry value last applied to it, as JSON
+
+// Vehicle wheel/door counts, for v.wheelStatus and v.doorStatus with an id of -1 (all of them)
+let vehicleWheelCount = 8;
+let vehicleDoorCount = 6;
+
+// Speed used for v.driveTo
+let vehicleDriveToSpeed = 20.0;
+
+// Vehicle scale (v.scale, a Vec3). The game resets a vehicle's matrix, so it's applied again every frame.
+let vehicleScaleEnabled = true;
+
+// Mafia 1 speed limit/cruise control (v.speedLimit). The value is the forward speed to hold, in the same units as
+// vehicle.velocity. Besides vehicle.speedLimit, the syncer nudges vehicle.engineRPM toward the speed every frame and
+// changes vehicle.gear when the RPM gets too high or low. speedLimit, gear and engineRPM are all in MafiaC's vehicle
+// sync, so the other clients get them from the syncer.
+let vehicleCruiseControlEnabled = true;
+let vehicleSpeedLimitOff = 1000.0; // A v.speedLimit of this or more means no limit (MafiaC-Server's default for a new vehicle)
+let vehicleCruiseControlSpeedTolerance = 0.02; // Speed differences smaller than this fraction of the target are left alone
+let vehicleCruiseControlRPMGain = 0.5; // How much of the speed difference (as a fraction of the target) goes into the RPM each frame
+let vehicleCruiseControlMinRPMScale = 0.6; // Lowest RPM, as a multiple of the RPM when cruise control started
+let vehicleCruiseControlMaxRPMScale = 1.4; // Highest RPM, as a multiple of the RPM when cruise control started
+let vehicleCruiseControlShiftUpRPMScale = 1.3; // Shift up when still too slow at this multiple of the starting RPM
+let vehicleCruiseControlShiftDownRPMScale = 0.7; // Shift down when still too fast at this multiple of the starting RPM
+let vehicleCruiseControlShiftDelay = 1000; // ms between gear changes
+let vehicleCruiseControlNeedsDriver = true; // Only hold the speed with someone in the driver seat
+
+let vehicleCruiseControlState = {}; // Vehicle ID -> { startRPM, lastShift }
+
+// Mafia 1 high beams (v.highBeams, a bool). The headlight projector scale is multiplied by this when they're on. The
+// model's own scale is read the first time, since it differs between models.
+let vehicleHighBeamsScale = new Vec3(1.5, 1.5, 2.0);
+
+let vehicleDefaultHeadlightScale = {}; // Vehicle ID -> the model's own headlight scale, as [x, y, z]
 
 // ===========================================================================
 
@@ -103,18 +145,6 @@ bindEventHandler("OnResourceStart", thisResource, function (event, resource) {
 	getElementsByType(ELEMENT_PED).forEach(ped => {
 		syncElementProperties(ped);
 	});
-
-	exportFunction("code", function (code) {
-		let returnValue = "Nothing";
-		try {
-			returnValue = eval("(" + code + ")");
-		} catch (error) {
-			message(`${thisResource.name} The code could not be executed! Error: ${error.message} in ${error.stack}`);
-			return false;
-		}
-
-		return returnValue;
-	});
 });
 
 // ===========================================================================
@@ -164,7 +194,7 @@ addEventHandler("OnEntityProcess", function (event, entity) {
 			}
 
 			// GTA 3
-			if (game.game == 1) {
+			if (game.game == V_GAME_GTA_III) {
 				if (entity.state == 51) {
 					if (busted == false) {
 						busted = true;
@@ -192,7 +222,7 @@ addEventHandler("OnEntityProcess", function (event, entity) {
 				}
 			}
 
-			if (game.game <= 5) {
+			if (game.game <= V_GAME_GTA_IV) {
 				if (entity.vehicle == null) {
 					if (vehicle != null) {
 						console.log(`[V-FIXES] OnPedEnteredVehicleEx: Ped: ${entity.id}, Vehicle: ${vehicle.id}, Seat: ${vehicleSeat}`);
@@ -244,9 +274,63 @@ addEventHandler("OnEntityProcess", function (event, entity) {
 	}
 
 	if (entity.type == ELEMENT_VEHICLE) {
+		if (vehicleScaleEnabled && game.game < V_GAME_GTA_IV && typeof entity.matrix != "undefined") {
+			let scale = entity.getData("v.scale");
+			if (scale != null) {
+				let vehicleMatrix = entity.matrix;
+				vehicleMatrix.setScale(new Vec3(scale.x, scale.y, scale.z));
+				let vehiclePosition = entity.position;
+				entity.matrix = vehicleMatrix;
+				entity.position = vehiclePosition;
+			}
+		}
+
 		if (entity.isSyncer) {
 			if (game.game == V_GAME_MAFIA_ONE) {
 				reportVehicleStateChanges(entity);
+			}
+
+			// Mafia 1 cruise control (see v.speedLimit above). The getters/setters throw when the car isn't spawned.
+			if (game.game == V_GAME_MAFIA_ONE && vehicleCruiseControlEnabled) {
+				let speedLimit = entity.getData("v.speedLimit");
+				if (speedLimit != null && speedLimit > 0 && speedLimit < vehicleSpeedLimitOff) {
+					try {
+						if (!vehicleCruiseControlNeedsDriver || entity.getOccupant(0) != null) {
+							let cruiseState = vehicleCruiseControlState[entity.id];
+							if (typeof cruiseState == "undefined") {
+								cruiseState = { startRPM: entity.engineRPM, lastShift: 0 };
+								vehicleCruiseControlState[entity.id] = cruiseState;
+							}
+
+							// Forward speed: velocity along the way the car faces (negative when reversing)
+							let velocity = entity.velocity;
+							let front = entity.rotationFront;
+							let speed = (velocity.x * front.x) + (velocity.y * front.y) + (velocity.z * front.z);
+							let speedDifference = (speedLimit - speed) / speedLimit;
+
+							// Gear below 1 is neutral or reverse, and those are left to the driver
+							if (cruiseState.startRPM > 0 && entity.gear >= 1 && Math.abs(speedDifference) > vehicleCruiseControlSpeedTolerance) {
+								let rpm = entity.engineRPM * (1.0 + (speedDifference * vehicleCruiseControlRPMGain));
+								rpm = Math.min(Math.max(rpm, cruiseState.startRPM * vehicleCruiseControlMinRPMScale), cruiseState.startRPM * vehicleCruiseControlMaxRPMScale);
+								entity.engineRPM = rpm;
+
+								if (Date.now() - cruiseState.lastShift >= vehicleCruiseControlShiftDelay) {
+									if (speedDifference > 0 && rpm >= cruiseState.startRPM * vehicleCruiseControlShiftUpRPMScale && entity.gear < entity.handlingGearCount) {
+										entity.gear = entity.gear + 1;
+										cruiseState.lastShift = Date.now();
+									} else if (speedDifference < 0 && rpm <= cruiseState.startRPM * vehicleCruiseControlShiftDownRPMScale && entity.gear > 1) {
+										entity.gear = entity.gear - 1;
+										cruiseState.lastShift = Date.now();
+									}
+								}
+							}
+						}
+					} catch (error) {
+						// Not spawned yet
+					}
+				} else if (typeof vehicleCruiseControlState[entity.id] != "undefined") {
+					delete vehicleCruiseControlState[entity.id];
+				}
 			}
 
 			// Tell server about some vehicle properties that are not synced by default
@@ -406,12 +490,14 @@ function getPedVehicleSeat(ped) {
 
 // ===========================================================================
 
-addEventHandler("OnAddIVNetworkEvent", function (event, type, name, data, data2) {
-	console.log(`IV Network event: ${name} with type ${type} dataLength: ${data.byteLength}`);
-	if (type == 3) {
-		triggerNetworkEvent("OnAddIVNetworkEvent", type, name, data, data2);
-	}
-});
+if (game.game == V_GAME_GTA_IV) {
+	addEventHandler("OnAddIVNetworkEvent", function (event, type, name, data, data2) {
+		console.log(`IV Network event: ${name} with type ${type} dataLength: ${data.byteLength}`);
+		if (type == 3) {
+			triggerNetworkEvent("OnAddIVNetworkEvent", type, name, data, data2);
+		}
+	});
+}
 
 // ===========================================================================
 
@@ -428,6 +514,7 @@ const syncedElementDataKeys = {
 	generic: [
 		"v.interior",
 		"v.collisions",
+		"v.invincible",
 	],
 	ped: [
 		"v.heading",
@@ -437,9 +524,16 @@ const syncedElementDataKeys = {
 		"v.bodyPartUpper",
 		"v.bodyPartLower",
 		"v.bodyPropHat",
+		"v.carry",
 		"v.bleeding",
 		"v.weapon",
 		"v.wander",
+		"v.stayInSamePlace",
+		"v.crouching",
+		"v.headVisible",
+		"v.hatVisible",
+		"v.helmet",
+		"v.behavior",
 	],
 	vehicle: [
 		"v.colour",
@@ -465,6 +559,39 @@ const syncedElementDataKeys = {
 		"v.damage",
 		"v.beacons",
 		"v.headlightScale",
+		"v.highBeams",
+		"v.indicatorLights",
+		"v.radioStation",
+		"v.beaconLeft",
+		"v.beaconRight",
+		"v.indicatorsEnabled",
+		"v.autoIndicators",
+		"v.brakeLights",
+		"v.autoBrakeLights",
+		"v.reverseLights",
+		"v.autoReverseLights",
+		"v.projectors",
+		"v.headlights",
+		"v.hood",
+		"v.wipers",
+		"v.horn",
+		"v.handlingMass",
+		"v.handlingEnginePower",
+		"v.handlingEngineTorque",
+		"v.handlingGearCount",
+		"v.handlingBrakeEfficiency",
+		"v.handlingHandbrakeEfficiency",
+		"v.handlingFuelTankCapacity",
+		"v.handlingFuelConsumption",
+		"v.fuel",
+		"v.speedLimit",
+		"v.alpha",
+		"v.tuning",
+		"v.plate",
+		"v.soundEnabled",
+		"v.customEngineValues",
+		"v.transparency",
+		"v.handbrake",
 	],
 	object: [
 		"v.scale",
@@ -539,8 +666,45 @@ function applyElementData(element, key, value) {
 			return;
 
 		case "v.collisions":
-			if (typeof element.collisionsEnabled != "undefined" && value != null) {
+			if (value == null) {
+				return;
+			}
+
+			if (game.game == V_GAME_GTA_IV && element.type == ELEMENT_VEHICLE) {
+				natives.setCarCollision(element, !!value);
+			} else if (typeof element.collisionsEnabled != "undefined") {
 				element.collisionsEnabled = value;
+			}
+			return;
+
+		// No value means not invincible
+		case "v.invincible":
+			if (game.game == V_GAME_MAFIA_TWO) {
+				if (typeof element.invulnerable != "undefined") {
+					element.invulnerable = !!value;
+				}
+				return;
+			}
+
+			if (typeof element.invincible != "undefined") {
+				element.invincible = !!value;
+			}
+
+			if (game.game < V_GAME_GTA_IV && typeof element.setProofs == "function") {
+				element.setProofs(!!value, !!value, !!value, !!value, !!value);
+			}
+			return;
+
+		// One-off (set, then removed by whoever set it so it isn't applied again on stream-in)
+		case "v.health":
+			if (value == null) {
+				return;
+			}
+
+			if (game.game == V_GAME_GTA_IV && element.type == ELEMENT_VEHICLE) {
+				natives.setCarHealth(element, Number(value));
+			} else if (typeof element.health != "undefined") {
+				element.health = Number(value);
 			}
 			return;
 
@@ -587,8 +751,8 @@ function applyElementData(element, key, value) {
 // ===========================================================================
 
 function applyPedData(ped, key, value) {
-	// Only v.wander does anything with an empty value
-	if (value == null && key != "v.wander") {
+	// Only v.wander and v.carry do anything with an empty value
+	if (value == null && key != "v.wander" && key != "v.carry") {
 		return;
 	}
 
@@ -666,13 +830,344 @@ function applyPedData(ped, key, value) {
 					natives.taskWanderStandard(ped);
 				}
 			} else if (game.game <= V_GAME_GTA_SA && value != null) {
+				// A number is the wander path to use
+				if (typeof value == "number" && typeof ped.setWanderPath == "function") {
+					ped.setWanderPath(value);
+				}
 				ped.wanderRandomly = true;
+			}
+			break;
+
+		// Mafia 1 (MafiaC): [model, offset x, offset y, offset z]. Only the client that calls carryObject sees it.
+		// Takes it off for null. If it can't be applied yet, the carry check interval tries again later.
+		case "v.carry":
+			// Older MafiaC clients don't have carryObject
+			if (game.game != V_GAME_MAFIA_ONE || typeof ped.carryObject != "function") {
+				break;
+			}
+
+			try {
+				if (value == null) {
+					// Only take off what came from v.carry, so local-only carries from other scripts are left alone
+					if (appliedCarry[ped.id] != null && ped.carriedObject != null) {
+						ped.stopCarryingObject();
+					}
+					delete appliedCarry[ped.id];
+					break;
+				}
+
+				let json = JSON.stringify(value);
+				if (ped.carriedObject == value[0] && appliedCarry[ped.id] == json) {
+					break;
+				}
+
+				if (ped.carryObject(value[0], new Vec3(value[1], value[2], value[3])) === false) {
+					delete appliedCarry[ped.id];
+					break;
+				}
+
+				appliedCarry[ped.id] = json;
+			} catch (error) {
+				// Usually "human not spawned" right after streaming in
+				delete appliedCarry[ped.id];
+			}
+			break;
+
+		case "v.stayInSamePlace":
+			if (typeof ped.stayInSamePlace != "undefined") {
+				ped.stayInSamePlace = !!value;
+			}
+			break;
+
+		case "v.crouching":
+			if (typeof ped.crouching != "undefined") {
+				ped.crouching = !!value;
+			}
+			break;
+
+		case "v.headVisible":
+			if (typeof ped.headVisible != "undefined") {
+				ped.headVisible = !!value;
+			}
+			break;
+
+		case "v.hatVisible":
+			if (typeof ped.setHatVisible == "function") {
+				ped.setHatVisible(!!value);
+			}
+			break;
+
+		case "v.helmet":
+			if (value == true && typeof ped.giveHelmet == "function") {
+				ped.giveHelmet();
+			} else if (value == false && typeof ped.removeHelmet == "function") {
+				ped.removeHelmet();
+			}
+			break;
+
+		case "v.behavior":
+			if (typeof ped.setBehavior == "function") {
+				ped.setBehavior(value);
+			}
+			break;
+
+		// The ones below are one-off actions. Whoever sets them removes them again shortly after, so they aren't
+		// applied again when the ped streams in. Positions are [x, y, z].
+		case "v.armour":
+			if (typeof ped.armour != "undefined") {
+				ped.armour = Number(value);
+			}
+			break;
+
+		case "v.walkTo":
+			if (typeof ped.walkTo == "function") {
+				ped.walkTo(new Vec3(value[0], value[1], value[2]));
+			}
+			break;
+
+		case "v.runTo":
+			if (typeof ped.runTo == "function") {
+				ped.runTo(new Vec3(value[0], value[1], value[2]));
+			}
+			break;
+
+		case "v.sprintTo":
+			if (typeof ped.sprintTo == "function") {
+				ped.sprintTo(new Vec3(value[0], value[1], value[2]));
+			}
+			break;
+
+		// [x, y, z, duration]
+		case "v.lookAt":
+			if (typeof ped.lookAt == "function") {
+				if (game.game == V_GAME_MAFIA_TWO) {
+					ped.lookAt(new Vec3(value[0], value[1], value[2]));
+				} else {
+					ped.lookAt(new Vec3(value[0], value[1], value[2]), value[3]);
+				}
+			}
+			break;
+
+		// Element ID to aim at
+		case "v.pointGunAt":
+			if (typeof ped.pointGunAt == "function" && getElementFromId(value) != null) {
+				ped.pointGunAt(getElementFromId(value));
+			}
+			break;
+
+		case "v.shootAt":
+			if (typeof ped.shootAt == "function") {
+				ped.shootAt(new Vec3(value[0], value[1], value[2]));
+			}
+			break;
+
+		case "v.throwGrenade":
+			if (typeof ped.throwGrenade == "function") {
+				ped.throwGrenade(new Vec3(value[0], value[1], value[2]));
+			}
+			break;
+
+		case "v.threatSearch":
+			if (typeof ped.setThreatSearch == "function") {
+				ped.setThreatSearch(value);
+			}
+			break;
+
+		case "v.clearThreatSearch":
+			if (typeof ped.clearThreatSearch == "function") {
+				ped.clearThreatSearch();
+			}
+			break;
+
+		case "v.pedStats":
+			if (typeof ped.setPedStats == "function") {
+				ped.setPedStats(value);
+			}
+			break;
+
+		// [vehicle ID, seat]
+		case "v.warpIntoVehicle":
+			if (typeof ped.warpIntoVehicle == "function" && getElementFromId(value[0]) != null) {
+				ped.warpIntoVehicle(getElementFromId(value[0]), value[1]);
+			}
+			break;
+
+		// [vehicle ID, as driver]
+		case "v.enterVehicle":
+			if (typeof ped.enterVehicle == "function" && getElementFromId(value[0]) != null) {
+				ped.enterVehicle(getElementFromId(value[0]), value[1]);
+			}
+			break;
+
+		case "v.exitVehicle":
+			if (typeof ped.exitVehicle == "function") {
+				ped.exitVehicle();
+			}
+			break;
+
+		case "v.hailTaxi":
+			if (typeof ped.hailTaxi == "function") {
+				ped.hailTaxi();
+			}
+			break;
+
+		case "v.resurrect":
+			if (typeof ped.resurrect == "function") {
+				ped.resurrect();
+			}
+			break;
+
+		case "v.jump":
+			if (typeof ped.jumping != "undefined") {
+				ped.jumping = true;
+			}
+			break;
+
+		case "v.anim":
+			if (typeof ped.playAnimation == "function") {
+				ped.playAnimation(value);
+			}
+			break;
+
+		// Animation name, or true for any
+		case "v.stopAnim":
+			if (typeof ped.stopAnimation == "function") {
+				if (typeof value == "string") {
+					ped.stopAnimation(value);
+				} else {
+					ped.stopAnimation();
+				}
+			}
+			break;
+
+		case "v.stopTask":
+			if (game.game == V_GAME_MAFIA_ONE) {
+				if (typeof ped.idle == "function") {
+					ped.idle();
+				}
+			} else if (typeof ped.stop == "function") {
+				ped.stop();
+			}
+			break;
+
+		case "v.kill":
+			if (typeof ped.kill == "function") {
+				ped.kill();
+			}
+			break;
+
+		case "v.revive":
+			if (typeof ped.revive == "function") {
+				ped.revive();
+			}
+			break;
+
+		case "v.clearWeapons":
+			if (typeof ped.clearWeapons == "function") {
+				ped.clearWeapons();
+			}
+			break;
+
+		case "v.takeWeapon":
+			if (typeof ped.takeWeapon == "function") {
+				ped.takeWeapon(value);
+			}
+			break;
+
+		case "v.dropWeapon":
+			if (typeof ped.dropWeapon == "function") {
+				ped.dropWeapon();
+			}
+			break;
+
+		case "v.reloadWeapon":
+			if (typeof ped.reloadWeapon == "function") {
+				ped.reloadWeapon();
+			}
+			break;
+
+		case "v.breath":
+			if (typeof ped.breath == "function") {
+				ped.breath();
+			}
+			break;
+
+		// [property ID, value]
+		case "v.property":
+			if (typeof ped.setProperty == "function") {
+				ped.setProperty(value[0], value[1]);
+			}
+			break;
+
+		case "v.removeBodyPart":
+			if (typeof ped.removeBodyPart == "function") {
+				ped.removeBodyPart(value);
+			}
+			break;
+
+		// [wait state, time]
+		case "v.waitState":
+			if (typeof ped.setWaitState == "function") {
+				ped.setWaitState(value[0], value[1]);
+			}
+			break;
+
+		// Properties with the same name as the key (without "v.")
+		case "v.stamina":
+		case "v.staminaDuration":
+		case "v.torsoRotation":
+			if (typeof ped[key.substring(2)] != "undefined") {
+				ped[key.substring(2)] = value;
 			}
 			break;
 
 		default:
 			break;
 	}
+}
+
+// ===========================================================================
+
+if (game.game == V_GAME_MAFIA_ONE && carryCheckEnabled) {
+	setInterval(function () {
+		if (localPlayer == null || typeof localPlayer.carryObject != "function") {
+			return;
+		}
+
+		let peds = getElementsByType(ELEMENT_PED);
+		let pedIds = peds.map(ped => ped.id);
+		getElementsByType(ELEMENT_PLAYER).forEach(player => {
+			if (pedIds.indexOf(player.id) == -1) {
+				peds.push(player);
+			}
+		});
+
+		peds.forEach(ped => {
+			let value = ped.getData("v.carry");
+			if (value != null) {
+				// A dead ped or one in a vehicle can't carry, and the server clears v.carry on death
+				if (ped.carriedObject == null && ped.health > 0 && ped.vehicle == null) {
+					delete appliedCarry[ped.id];
+					try {
+						if (ped.carryObject(value[0], new Vec3(value[1], value[2], value[3])) !== false) {
+							appliedCarry[ped.id] = JSON.stringify(value);
+						}
+					} catch (error) {
+						// Usually "human not spawned" right after streaming in
+					}
+				}
+			} else if (appliedCarry[ped.id] != null) {
+				try {
+					// Only take off what came from v.carry, so local-only carries from other scripts are left alone
+					if (ped.carriedObject != null) {
+						ped.stopCarryingObject();
+					}
+				} catch (error) {
+				}
+				delete appliedCarry[ped.id];
+			}
+		});
+	}, carryCheckInterval);
 }
 
 // ===========================================================================
@@ -702,6 +1197,9 @@ function applyVehicleData(vehicle, key, value) {
 		case "v.colour.rgb":
 			if (game.game <= V_GAME_GTA_VC) {
 				vehicle.setRGBColours(value[0], value[1]);
+			} else if (typeof vehicle.setColours == "function") {
+				// Mafia
+				vehicle.setColours(value[0], value[1]);
 			}
 			break;
 
@@ -745,12 +1243,22 @@ function applyVehicleData(vehicle, key, value) {
 				vehicle.locked = (typeof lockStatus == "number") ? !!lockStatus : lockStatus;
 			} else if (game.game == V_GAME_GTA_IV) {
 				vehicle.lockedStatus = (value == true) ? 2 : 1;
+			} else if (typeof vehicle.locked != "undefined") {
+				vehicle.locked = !!value;
 			}
 			break;
 
 		case "v.hazardLights":
 			if (game.game == V_GAME_GTA_IV) {
 				natives.setVehHazardlights(vehicle, !!value);
+			} else if (typeof vehicle.hazardLights != "undefined") {
+				vehicle.hazardLights = !!value;
+			}
+			break;
+
+		case "v.indicatorLights":
+			if (game.game == V_GAME_GTA_IV) {
+				natives.setVehIndicatorlights(vehicle, !!value);
 			}
 			break;
 
@@ -765,6 +1273,8 @@ function applyVehicleData(vehicle, key, value) {
 				natives.SET_TAXI_LIGHTS(vehicle.ref, (value) ? 1 : 0);
 			} else if (game.game == V_GAME_GTA_IV) {
 				natives.setTaxiLights(vehicle, value);
+			} else if (typeof vehicle.taxiLight != "undefined") {
+				vehicle.taxiLight = value;
 			}
 			break;
 
@@ -779,6 +1289,8 @@ function applyVehicleData(vehicle, key, value) {
 				} else {
 					natives.shutCarDoor(vehicle, 5);
 				}
+			} else if (typeof vehicle.trunk != "undefined") {
+				vehicle.trunk = value;
 			}
 			break;
 
@@ -801,12 +1313,18 @@ function applyVehicleData(vehicle, key, value) {
 				vehicle.setPaintJob(value);
 			} else if (game.game == V_GAME_GTA_IV) {
 				natives.setCarLivery(vehicle, value);
+			} else if (typeof vehicle.livery != "undefined") {
+				vehicle.livery = value;
 			}
 			break;
 
 		case "v.dirtLevel":
 			if (game.game == V_GAME_GTA_IV) {
 				natives.setVehicleDirtLevel(vehicle, value);
+			} else if (game.game == V_GAME_MAFIA_TWO) {
+				vehicle.dirt = value;
+			} else if (typeof vehicle.dirtLevel != "undefined") {
+				vehicle.dirtLevel = value;
 			}
 			break;
 
@@ -816,6 +1334,8 @@ function applyVehicleData(vehicle, key, value) {
 				natives.setEngineHealth(vehicle, 1000 - value);
 			} else if (typeof vehicle.engineHealth != "undefined") {
 				vehicle.engineHealth = 1000 - value;
+			} else if (typeof vehicle.engineDamage != "undefined") {
+				vehicle.engineDamage = value;
 			}
 			break;
 
@@ -889,6 +1409,208 @@ function applyVehicleData(vehicle, key, value) {
 			}
 			break;
 
+		// Bool. Multiplies the model's own headlight scale by vehicleHighBeamsScale, or puts it back
+		case "v.highBeams":
+			if (game.game == V_GAME_MAFIA_ONE) {
+				try {
+					if (typeof vehicleDefaultHeadlightScale[vehicle.id] == "undefined") {
+						// Null when the model has no headlight projector
+						let scale = vehicle.headlightScale;
+						if (scale == null) {
+							break;
+						}
+						vehicleDefaultHeadlightScale[vehicle.id] = [scale.x, scale.y, scale.z];
+					}
+
+					let defaultScale = vehicleDefaultHeadlightScale[vehicle.id];
+					if (value == true) {
+						vehicle.headlightScale = new Vec3(defaultScale[0] * vehicleHighBeamsScale.x, defaultScale[1] * vehicleHighBeamsScale.y, defaultScale[2] * vehicleHighBeamsScale.z);
+					} else {
+						vehicle.headlightScale = new Vec3(defaultScale[0], defaultScale[1], defaultScale[2]);
+					}
+				} catch (error) {
+					console.warn(`[${thisResource.name}] Couldn't set high beams on vehicle ${vehicle.id}: ${error.message}`);
+				}
+			}
+			break;
+
+		// Properties with the same name as the key (without "v."), mostly Mafia. The setters can throw when the car
+		// isn't spawned, so they're guarded.
+		case "v.radioStation":
+		case "v.beaconLeft":
+		case "v.beaconRight":
+		case "v.indicatorsEnabled":
+		case "v.autoIndicators":
+		case "v.brakeLights":
+		case "v.autoBrakeLights":
+		case "v.reverseLights":
+		case "v.autoReverseLights":
+		case "v.projectors":
+		case "v.headlights":
+		case "v.hood":
+		case "v.wipers":
+		case "v.horn":
+		case "v.handlingMass":
+		case "v.handlingEnginePower":
+		case "v.handlingEngineTorque":
+		case "v.handlingGearCount":
+		case "v.handlingBrakeEfficiency":
+		case "v.handlingHandbrakeEfficiency":
+		case "v.handlingFuelTankCapacity":
+		case "v.handlingFuelConsumption":
+		case "v.fuel":
+		case "v.speedLimit":
+		case "v.alpha":
+		case "v.tuning":
+		case "v.plate":
+		case "v.gear":
+		case "v.wheelAngle":
+		case "v.engineRPM":
+		case "v.odometer":
+		case "v.petrolTankHealth":
+			try {
+				if (typeof vehicle[key.substring(2)] != "undefined") {
+					vehicle[key.substring(2)] = value;
+				}
+			} catch (error) {
+				console.warn(`[${thisResource.name}] Couldn't set ${key.substring(2)} on vehicle ${vehicle.id}: ${error.message}`);
+			}
+			break;
+
+		case "v.soundEnabled":
+			if (typeof vehicle.setSoundEnabled == "function") {
+				vehicle.setSoundEnabled(!!value);
+			}
+			break;
+
+		// [value 1, value 2, value 3]
+		case "v.customEngineValues":
+			if (typeof vehicle.setCustomEngineValues == "function") {
+				vehicle.setCustomEngineValues(value[0], value[1], value[2]);
+			}
+			break;
+
+		case "v.transparency":
+			if (typeof vehicle.setTransparency == "function") {
+				vehicle.setTransparency(value);
+			}
+			break;
+
+		case "v.handbrake":
+			if (typeof vehicle.setHandbrake == "function") {
+				vehicle.setHandbrake(!!value);
+			}
+			break;
+
+		// The ones below are one-off actions. Whoever sets them removes them again shortly after, so they aren't
+		// applied again when the vehicle streams in. Positions are [x, y, z].
+		case "v.explode":
+			if (game.game == V_GAME_MAFIA_ONE || game.game == V_GAME_MAFIA_TWO) {
+				vehicle.explode();
+			} else {
+				vehicle.blow();
+			}
+			break;
+
+		// [wheel ID (-1 for all), state]
+		case "v.wheelStatus":
+			if (typeof vehicle.setWheelStatus == "function") {
+				if (value[0] == -1) {
+					for (let i = 0; i <= vehicleWheelCount; i++) {
+						vehicle.setWheelStatus(i, value[1]);
+					}
+				} else {
+					vehicle.setWheelStatus(value[0], value[1]);
+				}
+			}
+			break;
+
+		// [door ID (-1 for all), state]
+		case "v.doorStatus":
+			if (typeof vehicle.setDoorStatus == "function") {
+				if (value[0] == -1) {
+					for (let i = 0; i <= vehicleDoorCount; i++) {
+						vehicle.setDoorStatus(i, value[1]);
+					}
+				} else {
+					vehicle.setDoorStatus(value[0], value[1]);
+				}
+			}
+			break;
+
+		case "v.removeUpgrade":
+			if (typeof vehicle.removeUpgrade == "function") {
+				vehicle.removeUpgrade(value);
+			}
+			break;
+
+		case "v.cruiseSpeed":
+			if (typeof vehicle.setCarCruiseSpeed == "function") {
+				vehicle.setCarCruiseSpeed(value);
+			}
+			break;
+
+		case "v.drivingStyle":
+			if (typeof vehicle.setDrivingStyle == "function") {
+				vehicle.setDrivingStyle(value);
+			}
+			break;
+
+		case "v.carMission":
+			if (typeof vehicle.setCarMission == "function") {
+				vehicle.setCarMission(value);
+			}
+			break;
+
+		case "v.carWander":
+			if (typeof vehicle.carWanderRandomly == "function") {
+				vehicle.carWanderRandomly();
+			}
+			break;
+
+		case "v.driveTo":
+			if (typeof vehicle.driveTo == "function") {
+				vehicle.driveTo(value[0], value[1], value[2], vehicleDriveToSpeed);
+			}
+			break;
+
+		case "v.enableGPS":
+			if (typeof vehicle.enableGPS == "function") {
+				vehicle.enableGPS();
+			}
+			break;
+
+		case "v.removeTire":
+			if (typeof vehicle.removeTire == "function") {
+				vehicle.removeTire(value);
+			}
+			break;
+
+		case "v.removeComponent":
+			if (typeof vehicle.removeComponent == "function") {
+				vehicle.removeComponent(value);
+			}
+			break;
+
+		case "v.actState":
+			if (typeof vehicle.setActState == "function") {
+				vehicle.setActState(value);
+			}
+			break;
+
+		case "v.gearShiftSound":
+			if (typeof vehicle.playGearShiftSound == "function") {
+				vehicle.playGearShiftSound();
+			}
+			break;
+
+		// [window ID, open]
+		case "v.windowOpen":
+			if (typeof vehicle.setWindowOpen == "function") {
+				vehicle.setWindowOpen(value[0], value[1]);
+			}
+			break;
+
 		default:
 			break;
 	}
@@ -951,6 +1673,9 @@ function reportVehicleStateChanges(vehicle) {
 addEventHandler("OnElementStreamOut", function (event, element) {
 	if (element != null) {
 		delete reportedVehicleState[element.id];
+		delete appliedCarry[element.id];
+		delete vehicleCruiseControlState[element.id];
+		delete vehicleDefaultHeadlightScale[element.id];
 	}
 });
 
@@ -1038,7 +1763,12 @@ addNetworkHandler("v.veh.repair", function (vehicle) {
 		return false;
 	}
 
-	vehicle.fix();
+	// Mafia 1 only has repair(), Mafia 2 has both, GTA only has fix()
+	if (game.game == V_GAME_MAFIA_ONE) {
+		vehicle.repair();
+	} else {
+		vehicle.fix();
+	}
 });
 
 // ===========================================================================
@@ -1065,6 +1795,14 @@ addNetworkHandler("v.interior", function (interior) {
 // ===========================================================================
 
 addEventHandler("OnPedSpawn", function (event, ped) {
+	// The game human was recreated, so anything carried before is gone
+	if (ped != null) {
+		delete appliedCarry[ped.id];
+		if (ped != localPlayer) {
+			syncElementProperties(ped);
+		}
+	}
+
 	waitUntil(localPlayer != null).then(function () {
 		syncElementProperties(localPlayer);
 	});
