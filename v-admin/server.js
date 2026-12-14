@@ -2,7 +2,23 @@
 
 // ----------------------------------------------------------------------------
 
+// Games
+const V_GAME_GTA_III = 1;
+const V_GAME_GTA_VC = 2;
+const V_GAME_GTA_SA = 3;
+const V_GAME_GTA_UG = 4;
+const V_GAME_GTA_IV = 5;
+const V_GAME_GTA_IV_EFLC = 6;
+const V_GAME_GTA_V = 50;
+const V_GAME_MAFIA_ONE = 10;
+const V_GAME_MAFIA_TWO = 11;
+const V_GAME_MAFIA_THREE = 12;
+const V_GAME_MAFIA_ONE_DE = 13;
+
+// ----------------------------------------------------------------------------
+
 let scriptConfig = null;
+let configFileName = "config.json"; // Local config file (gitignored, not committed). Missing values are filled in with defaults
 let logMessagePrefix = `[${thisResource.name}]`;
 
 let returnScriptsToClient = null;
@@ -230,7 +246,7 @@ addCommandHandler("makeadmin", (command, params, client) => {
 		return false;
 	}
 
-	let targetClient = getClientFromParams(splitParams.slice(0, -2).join(" "));
+	let targetClient = getClientFromParams(splitParams.slice(0, -1).join(" "));
 	let level = parseInt(splitParams.slice(-1)[0]);
 
 	if (targetClient == null) {
@@ -283,7 +299,7 @@ addCommandHandler("makeadmin", (command, params, client) => {
 // ----------------------------------------------------------------------------
 
 addCommandHandler("trainers", (command, params, client) => {
-	if (server.game != GAME_GTA_IV) {
+	if (server.game != V_GAME_GTA_IV) {
 		messageClient(`This command is only available on GTA IV`, client, errorMessageColour);
 		return false;
 	}
@@ -437,7 +453,26 @@ function messageAdmin(messageText, client, colour) {
 // ----------------------------------------------------------------------------
 
 function getClientFromParams(params) {
-	return getClients().find((client) => client.name.toLowerCase().indexOf(params.toLowerCase()) || client.index == params || client.ip == params) || null;
+	params = String(params).trim();
+	if (params == "") {
+		return null;
+	}
+
+	let clients = getClients();
+
+	// Exact ID first, so "1" doesn't partial-match a name containing "1"
+	if (/^\d+$/.test(params)) {
+		let byId = clients.find((client) => client.index == Number(params));
+		if (byId) {
+			return byId;
+		}
+	}
+
+	let lowerParams = params.toLowerCase();
+	return clients.find((client) => client.name.toLowerCase() == lowerParams)
+		|| clients.find((client) => client.ip == params)
+		|| clients.find((client) => client.name.toLowerCase().indexOf(lowerParams) != -1)
+		|| null;
 }
 
 // ----------------------------------------------------------------------------
@@ -450,7 +485,7 @@ function saveConfig() {
 	}
 
 	logInfo(`Config file stringified successfully`);
-	saveTextFile("config.json", configText);
+	saveTextFile(configFileName, configText);
 	logInfo(`Config file saved successfully`);
 }
 
@@ -479,7 +514,7 @@ let errorMessageColour = toColour(237, 67, 55, 255);
 // ----------------------------------------------------------------------------
 
 function loadConfig() {
-	let configFile = loadTextFile("config.json");
+	let configFile = loadTextFile(configFileName);
 	logInfo(`Config file: ${typeof configFile}`);
 	if (configFile == "" || configFile == null) {
 		logError("config.json not found. A new one will be created ...");
@@ -602,7 +637,7 @@ function fixMissingConfigStuff(checkOldConfig = true) {
 	let oldConfig = "";
 
 	if(checkOldConfig) {
-		let oldConfig = JSON.stringify(scriptConfig, null, '\t');	
+		oldConfig = JSON.stringify(scriptConfig, null, '\t');
 	}
 
 	if (typeof scriptConfig.serverToken == "undefined") {
