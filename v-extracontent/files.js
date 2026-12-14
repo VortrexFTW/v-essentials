@@ -72,4 +72,14 @@ let customGameFiles = [
 	// Example: new CustomGameFile("MISSIONS\\FREERIDE\\scene2.bin", "files/missions/freeride/scene2.bin");
 ];
 
+// Mafia 1 only
+// Files in meta.xml (wildcards allowed, e.g. <file src="files/game/**" type="client" />) that are inside this folder
+// are added as custom game files as they finish downloading. The path inside this folder is the game file path,
+// e.g. "files/game/MISSIONS/FREERIDE/scene2.bin" replaces "MISSIONS\\FREERIDE\\scene2.bin"
+let downloadedGameFilesEnabled = true;
+let downloadedGameFilesFolder = "files/game/";
+// Saved in the client's cache for this resource. Lists the downloaded game files, so ones still cached from an
+// earlier join (and not downloaded again) are applied too
+let downloadedGameFilesListPath = "downloaded-game-files.json";
+
 // ===========================================================================

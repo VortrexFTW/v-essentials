@@ -2,6 +2,21 @@
 
 // ===========================================================================
 
+// Games
+const V_GAME_GTA_III = 1;
+const V_GAME_GTA_VC = 2;
+const V_GAME_GTA_SA = 3;
+const V_GAME_GTA_UG = 4;
+const V_GAME_GTA_IV = 5;
+const V_GAME_GTA_IV_EFLC = 6;
+const V_GAME_GTA_V = 50;
+const V_GAME_MAFIA_ONE = 10;
+const V_GAME_MAFIA_TWO = 11;
+const V_GAME_MAFIA_THREE = 12;
+const V_GAME_MAFIA_ONE_DE = 13;
+
+// ===========================================================================
+
 let resourceStarted = false;
 let resourceReady = false;
 let resourceInit = false;
@@ -11,6 +26,9 @@ let customWorldGraphicsReady = false;
 let movingGates = [];
 
 let otherContentResources = [];
+
+// Mafia 1: custom game files that finished downloading, applied all at once when the resource is ready
+let downloadedGameFiles = [];
 
 // ===========================================================================
 
@@ -232,6 +250,45 @@ bindEventHandler("OnResourceReady", thisResource, function (event, resource) {
 bindEventHandler("OnResourceStart", thisResource, function (event, resource) {
 	exportFunction("isCustomContentResource", function () { return true; });
 
+	// Files already in the cache (unchanged since an earlier join) aren't downloaded again, so they're found from the saved list
+	if (downloadedGameFilesEnabled && typeof game.addCustomGameFile != "undefined" && fileExists(downloadedGameFilesListPath, true, false)) {
+		let filePaths = null;
+		try {
+			filePaths = JSON.parse(loadTextFile(downloadedGameFilesListPath));
+		} catch (error) {
+			console.warn(`[${thisResource.name}] Could not read the downloaded game files list: ${error.message}`);
+		}
+
+		if (Array.isArray(filePaths)) {
+			let folder = downloadedGameFilesFolder.replace(/\\/g, "/");
+			if (folder != "" && !folder.endsWith("/")) {
+				folder = `${folder}/`;
+			}
+
+			// Entries whose file is gone from the cache (or that aren't in the downloaded game files folder) are dropped, and the list is saved without them
+			let listChanged = false;
+			for (let i in filePaths) {
+				if (typeof filePaths[i] != "string" || !fileExists(filePaths[i], true, false)) {
+					listChanged = true;
+					continue;
+				}
+
+				let filePath = filePaths[i].replace(/\\/g, "/");
+				let gameFilePath = (filePath.toLowerCase().indexOf(folder.toLowerCase()) == 0) ? filePath.substring(folder.length).replace(/\//g, "\\") : "";
+				if (gameFilePath == "" || downloadedGameFiles.some(downloadedGameFile => downloadedGameFile.customFilePath.toLowerCase() == filePath.toLowerCase())) {
+					listChanged = true;
+					continue;
+				}
+
+				downloadedGameFiles.push(new CustomGameFile(gameFilePath, filePath));
+			}
+
+			if (listChanged) {
+				saveTextFile(downloadedGameFilesListPath, JSON.stringify(downloadedGameFiles.map(downloadedGameFile => downloadedGameFile.customFilePath)));
+			}
+		}
+	}
+
 	resourceStarted = true;
 	if (resourceReady && !resourceInit) {
 		initResource();
@@ -241,14 +298,18 @@ bindEventHandler("OnResourceStart", thisResource, function (event, resource) {
 // ===========================================================================
 
 bindEventHandler("OnResourceStop", thisResource, function (event, resource) {
-	if (game.game <= GAME_GTA_VC) {
+	if (game.game <= V_GAME_GTA_VC) {
 		game.undoEntityInvisibilitySettings();
 		groundSnow.clearModelExclusions();
 	}
 
 	if (typeof game.removeCustomGameFile != "undefined") {
 		for (let i in customGameFiles) {
-			game.removeCustomGameFile(customGameFiles[i].filePath);
+			game.removeCustomGameFile(customGameFiles[i].gameFilePath, customGameFiles[i].customFilePath);
+		}
+
+		for (let i in downloadedGameFiles) {
+			game.removeCustomGameFile(downloadedGameFiles[i].gameFilePath, downloadedGameFiles[i].customFilePath);
 		}
 	}
 });
@@ -256,9 +317,46 @@ bindEventHandler("OnResourceStop", thisResource, function (event, resource) {
 // ===========================================================================
 
 addEventHandler("OnDrawHUD", function (event) {
-	if (game.game <= GAME_GTA_SA) {
+	if (game.game <= V_GAME_GTA_SA) {
 		renderCustomWorldGraphics();
 	}
+});
+
+// ===========================================================================
+
+addEventHandler("OnResourceFileDownloadComplete", function (event, resource, fileName) {
+	if (resource != thisResource) {
+		return false;
+	}
+
+	if (!downloadedGameFilesEnabled || typeof game.addCustomGameFile == "undefined") {
+		return false;
+	}
+
+	let folder = downloadedGameFilesFolder.replace(/\\/g, "/");
+	if (folder != "" && !folder.endsWith("/")) {
+		folder = `${folder}/`;
+	}
+
+	// Only files in the downloaded game files folder are game files
+	let filePath = fileName.replace(/\\/g, "/");
+	if (filePath.toLowerCase().indexOf(folder.toLowerCase()) != 0) {
+		return false;
+	}
+
+	let gameFilePath = filePath.substring(folder.length).replace(/\//g, "\\");
+	if (gameFilePath == "") {
+		return false;
+	}
+
+	for (let i in downloadedGameFiles) {
+		if (downloadedGameFiles[i].customFilePath.toLowerCase() == filePath.toLowerCase()) {
+			return false;
+		}
+	}
+
+	downloadedGameFiles.push(new CustomGameFile(gameFilePath, filePath));
+	saveTextFile(downloadedGameFilesListPath, JSON.stringify(downloadedGameFiles.map(downloadedGameFile => downloadedGameFile.customFilePath)));
 });
 
 // ===========================================================================
@@ -339,7 +437,11 @@ function initResource() {
 	// Mafia 1
 	if (typeof game.addCustomGameFile != "undefined") {
 		for (let i in customGameFiles) {
-			game.addCustomGameFile(customGameFiles[i].filePath, customGameFiles[i].gameFilePath);
+			game.addCustomGameFile(customGameFiles[i].customFilePath, customGameFiles[i].gameFilePath);
+		}
+
+		for (let i in downloadedGameFiles) {
+			game.addCustomGameFile(downloadedGameFiles[i].customFilePath, downloadedGameFiles[i].gameFilePath);
 		}
 	}
 
@@ -509,7 +611,7 @@ function renderCustomWorldGraphics() {
 		return false;
 	}
 
-	if (game.game > GAME_GTA_VC) {
+	if (game.game > V_GAME_GTA_VC) {
 		return false;
 	}
 

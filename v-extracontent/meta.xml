@@ -10,4 +10,7 @@
 	<!-- ------------------------------------------- -->
 	<!-- <file src="files/audio/foo.mp3" type="client" /> -->
 	<!-- <file src="files/images/bar.png" type="client" /> -->
+	<!-- Wildcards are allowed: * and ? match within one name, ** matches any number of folders -->
+	<!-- <file src="files/audio/*.mp3" type="client" /> -->
+	<!-- <file src="files/game/**" type="client" /> (Mafia 1: applied as custom game files, see files.js) -->
 </meta>

@@ -4,7 +4,8 @@
 ### Instructions
 * Put the `v-extracontent` resource into your server `resources` folder
 * Add the `v-extracontent` resource to server.xml and start the server
-* Put files that need to be downloaded to the client, and add a `<file>` entry for each file to `meta.xml`
+* Put files that need to be downloaded to the client, and add a `<file>` entry for each file to `meta.xml`. Wildcards are allowed (`*` and `?` within one name, `**` for any number of folders), e.g. `<file src="files/audio/*.mp3" type="client" />`
+* Mafia 1: files downloaded from inside `files/game/` (set by `downloadedGameFilesFolder` in `files.js`) are added as custom game files, all at once when the resource is ready. The path inside that folder is the game file path, e.g. `files/game/MISSIONS/FREERIDE/scene2.bin` replaces `MISSIONS\FREERIDE\scene2.bin`. Downloaded files are listed in `downloaded-game-files.json` in the client's cache, so files still cached from an earlier join are applied too
 * Edit the `config.json` file in the `v-extracontent` resource folder to add your content (see #Types below)
 * Start your server (or start/restart the resource with `/(re)start v-extracontent` command)
 
