@@ -2,6 +2,26 @@
 
 // ===========================================================================
 
+// Games
+const V_GAME_GTA_III = 1;
+const V_GAME_GTA_VC = 2;
+const V_GAME_GTA_SA = 3;
+const V_GAME_GTA_UG = 4;
+const V_GAME_GTA_IV = 5;
+const V_GAME_GTA_IV_EFLC = 6;
+const V_GAME_GTA_V = 50;
+const V_GAME_MAFIA_ONE = 10;
+const V_GAME_MAFIA_TWO = 11;
+const V_GAME_MAFIA_THREE = 12;
+const V_GAME_MAFIA_ONE_DE = 13;
+
+// ===========================================================================
+
+// Each channel is an element data key holding [String url, Float distance, Bool loop = true]
+// "v.audio" is for persistent sounds (radio stations), "v.audio.fx" for one-shots (dispatch, announcements)
+// so they can play on the same element without replacing each other
+const audioChannels = ["v.audio", "v.audio.fx"];
+
 let audioVolume = 0.5;
 let startTime = 0;
 let extraContentResources = [];
@@ -77,28 +97,21 @@ addEventHandler("OnResourceStart", function (event, resource) {
 // ===========================================================================
 
 bindEventHandler("OnResourceStop", thisResource, function (event, resource) {
-	getElementsByType(ELEMENT_ELEMENT).filter(element => element.getData("v.audio.obj") != null).forEach((element) => {
-		element.getData("v.audio.obj").stop();
-		element.removeData("v.audio.obj");
+	getElementsByType(ELEMENT_ELEMENT).forEach((element) => {
+		audioChannels.forEach(channel => stopElementAudio(element, channel));
 	});
 });
 
 // ===========================================================================
 
 addEventHandler("OnElementStreamOut", function (event, element) {
-	if (element.getData("v.audio.obj") != null) {
-		element.getData("v.audio.obj").stop();
-		element.remove("v.audio.obj");
-	}
+	audioChannels.forEach(channel => stopElementAudio(element, channel));
 });
 
 // ===========================================================================
 
 addEventHandler("OnElementDestroy", function (event, element) {
-	if (element.getData("v.audio.obj") != null) {
-		element.getData("v.audio.obj").stop();
-		element.remove("v.audio.obj");
-	}
+	audioChannels.forEach(channel => stopElementAudio(element, channel));
 });
 
 // ===========================================================================
@@ -108,7 +121,7 @@ addEventHandler("OnEntityProcess", function (event, entity) {
 		return false;
 	}
 
-	updateAudioSounds(entity);
+	audioChannels.forEach(channel => updateAudioSounds(entity, channel));
 });
 
 // ===========================================================================
@@ -121,7 +134,7 @@ function getLocalPlayerPosition() {
 		return false;
 	}
 
-	if (game.game == 10) {
+	if (game.game == V_GAME_MAFIA_ONE) {
 		if (localPlayer.vehicle != null) {
 			return localPlayer.vehicle.position;
 		}
@@ -138,7 +151,17 @@ addNetworkHandler("v.audio.startTime", function (timeStamp) {
 
 // ===========================================================================
 
-function setElementAudio(element, url) {
+function stopElementAudio(element, channel = "v.audio") {
+	if (element.getData(`${channel}.obj`) != null) {
+		element.getData(`${channel}.obj`).stop();
+		element.removeData(`${channel}.obj`);
+	}
+	element.removeData(`${channel}.url`);
+}
+
+// ===========================================================================
+
+function setElementAudio(element, url, loop = true, channel = "v.audio") {
 	let isInternetAudio = false;
 
 	if (startTime == 0) {
@@ -154,10 +177,9 @@ function setElementAudio(element, url) {
 		return false;
 	}
 
-	if (element.getData("v.audio.obj") != null) {
+	if (element.getData(`${channel}.obj`) != null) {
 		console.log(`[${thisResource.name}] Stopping existing audio for element ${element.id} before setting new audio.`);
-		element.getData("v.audio.obj").stop();
-		element.removeData("v.audio.obj");
+		stopElementAudio(element, channel);
 	}
 
 	if (url == "" || url == null) {
@@ -180,7 +202,7 @@ function setElementAudio(element, url) {
 		}
 	} else {
 		isInternetAudio = true;
-		soundFile = audio.createSoundFromURL(url, true);
+		soundFile = audio.createSoundFromURL(url, loop);
 	}
 
 	if (soundFile == null) {
@@ -191,64 +213,71 @@ function setElementAudio(element, url) {
 		return false;
 	}
 
-	element.setData("v.audio.obj", soundFile);
-	element.getData("v.audio.obj").volume = 0;
+	element.setData(`${channel}.obj`, soundFile);
+	element.setData(`${channel}.url`, url);
+	soundFile.volume = 0;
 
-	if (isInternetAudio == false) {
+	if (isInternetAudio == false && loop) {
 		let fileLength = 0;
 		if (typeof extraContentResource.exports.getCustomSoundLength == "undefined") {
 			if (!noVolumeWarning.includes(extraContentResource.name)) {
 				console.warn(`[${thisResource.name}] Extra content resource "${extraContentResource.name}" does not export getCustomSoundLength! Without an audio file length, the audio will NOT be synced together for all players!`);
 				noVolumeWarning.push(extraContentResource.name);
 			}
+		} else {
+			fileLength = extraContentResource.exports.getCustomSoundLength(url);
 		}
-
-		fileLength = extraContentResource.exports.getCustomSoundLength(url);
 
 		if (fileLength != 0) {
 			let position = (new Date().getTime() / 1000 - startTime) % fileLength;
 			console.log(`[${thisResource.name}] Setting audio seek position for element ${element.id} to ${position}/${fileLength}`);
-			element.getData("v.audio.obj").position = position;
+			soundFile.position = position;
 		}
 	}
-	element.getData("v.audio.obj").play();
+	soundFile.play();
 	return true;
 }
 
 // ===========================================================================
 
-function updateAudioSounds(element) {
-	if(localPlayer == null) {
-		if (element.getData("v.audio") != null) {
-			element.getData("v.audio.obj").volume = 0;
+function updateAudioSounds(element, channel = "v.audio") {
+	let audioData = element.getData(channel);
+
+	if (audioData == null || audioData[0] == "") {
+		if (element.getData(`${channel}.url`) != null) {
+			stopElementAudio(element, channel);
 		}
 		return false;
 	}
 
-	if (element.getData("v.audio") == null || element.getData("v.audio")[0] == "") {
-		if (element.getData("v.audio.obj") != null) {
-			element.getData("v.audio.obj").stop();
-			element.removeData("v.audio.obj");
+	if (localPlayer == null) {
+		if (element.getData(`${channel}.obj`) != null) {
+			element.getData(`${channel}.obj`).volume = 0;
 		}
 		return false;
-	} else {
-		if (element.getData("v.audio.obj") == null) {
-			if (!setElementAudio(element, element.getData("v.audio")[0])) {
-				return false;
-			}
-		}
+	}
 
-		if (element.getData("v.audio")[1] <= 0) {
-			element.getData("v.audio.obj").volume = audioVolume / 100;
+	// New sound, or the URL on this element changed (e.g. next dispatch message)
+	if (element.getData(`${channel}.url`) != audioData[0]) {
+		if (!setElementAudio(element, audioData[0], audioData.length > 2 ? audioData[2] != false : true, channel)) {
+			return false;
+		}
+	}
+
+	let soundFile = element.getData(`${channel}.obj`);
+	if (soundFile == null) {
+		return false;
+	}
+
+	if (audioData[1] <= 0) {
+		soundFile.volume = audioVolume / 100;
+	} else {
+		let distance = element.position.distance(getLocalPlayerPosition());
+		if (distance <= audioData[1]) {
+			let distancePercent = (audioData[1] - distance) / audioData[1] * 100;
+			soundFile.volume = (audioVolume / 100) * distancePercent;
 		} else {
-			if (element.position.distance(getLocalPlayerPosition()) <= element.getData("v.audio")[1]) {
-				let distance = element.position.distance(getLocalPlayerPosition());
-				let distancePercent = (element.getData("v.audio")[1] - distance) / element.getData("v.audio")[1] * 100;
-				//console.log(`[${thisResource.name}] Setting audio volume for element ${element.id} to ${(audioVolume / 100) * distancePercent} (distance: ${distance}, max distance: ${element.getData("v.audio")[1]})`);
-				element.getData("v.audio.obj").volume = (audioVolume / 100) * distancePercent;
-			} else {
-				element.getData("v.audio.obj").volume = 0;
-			}
+			soundFile.volume = 0;
 		}
 	}
 }
