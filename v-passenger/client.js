@@ -2,8 +2,23 @@
 
 // ----------------------------------------------------------------------------
 
+// Games
+const V_GAME_GTA_III = 1;
+const V_GAME_GTA_VC = 2;
+const V_GAME_GTA_SA = 3;
+const V_GAME_GTA_UG = 4;
+const V_GAME_GTA_IV = 5;
+const V_GAME_GTA_IV_EFLC = 6;
+const V_GAME_GTA_V = 50;
+const V_GAME_MAFIA_ONE = 10;
+const V_GAME_MAFIA_TWO = 11;
+const V_GAME_MAFIA_THREE = 12;
+const V_GAME_MAFIA_ONE_DE = 13;
+
+// ----------------------------------------------------------------------------
+
 bindEventHandler("OnResourceStart", thisResource, function(event, resource) {
-	if(game.game == 10) {
+	if(game.game == V_GAME_MAFIA_ONE) {
 		console.warn(`[${thisResource.name}] This resource does not work on Mafia 1, which has it's own passenger entry mechanism`);
 		event.preventDefault();
 		return false;
@@ -34,7 +49,7 @@ function enterVehicleAsPassenger(ped = localPlayer) {
 	if(ped.vehicle == null) {
 		let vehicle = getClosestVehicle(localPlayer.position);
 		if(vehicle != null) {
-			if(game.game == GAME_GTA_SA) {
+			if(game.game == V_GAME_GTA_SA) {
 				// GTA SA crashes when entering as passenger, just warp directly into the car instead
 				for (let seatIndex = 1; seatIndex < 8; seatIndex++) { //seat index starts from 1
 					if (vehicle.getOccupant(seatIndex) === null) {
@@ -42,9 +57,21 @@ function enterVehicleAsPassenger(ped = localPlayer) {
 						break;
 					}
 				}
-			} else if(game.game <= GAME_GTA_VC) {
+			} else if(game.game <= V_GAME_GTA_VC) {
 				localPlayer.enterVehicle(vehicle, false);
-			} else if(game.game == GAME_GTA_IV) {
+			} else if(game.game == V_GAME_MAFIA_TWO) {
+				// Mafia 2 has no passenger entry of its own, so walk to the first free passenger seat (0 is the driver)
+				if(vehicle.position.distance(ped.position) > 6.0) {
+					return false;
+				}
+
+				for (let seatIndex = 1; seatIndex < vehicle.seatCount; seatIndex++) {
+					if (vehicle.getOccupant(seatIndex) == null) {
+						ped.enterVehicle(vehicle, seatIndex);
+						break;
+					}
+				}
+			} else if(game.game == V_GAME_GTA_IV) {
 				let seatOffsets = [
 					new Vec3(1.0, 0.0, 0.0),
 					new Vec3(-1.0, -0.3, 0.0),
@@ -68,7 +95,7 @@ function enterVehicleAsPassenger(ped = localPlayer) {
 // ----------------------------------------------------------------------------
 
 function getClosestVehicle(pos) {
-	return getElementsByType(ELEMENT_VEHICLE).reduce((i, j) => (i.position.distance(pos) < j.position.distance(pos)) ? i : j);
+	return getElementsByType(ELEMENT_VEHICLE).reduce((i, j) => (i != null && i.position.distance(pos) < j.position.distance(pos)) ? i : j, null);
 }
 
 // ----------------------------------------------------------------------------
