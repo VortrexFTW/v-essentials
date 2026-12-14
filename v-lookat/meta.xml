@@ -1,5 +1,5 @@
 <meta>
-	<info title="discord" author="Vortrex" version="1.0" description="SA-MP Head look for GTA Connected" />
+	<info title="v-lookat" author="Vortrex" version="1.0" description="Synced head look for GTA SA, Mafia 1 (first person, in vehicles) and Mafia 2" />
 
 	<script src="server.js" type="server" language="javascript" />
 	<script src="client.js" type="client" language="javascript" />
