@@ -2,6 +2,21 @@
 
 // ----------------------------------------------------------------------------
 
+// Games
+const V_GAME_GTA_III = 1;
+const V_GAME_GTA_VC = 2;
+const V_GAME_GTA_SA = 3;
+const V_GAME_GTA_UG = 4;
+const V_GAME_GTA_IV = 5;
+const V_GAME_GTA_IV_EFLC = 6;
+const V_GAME_GTA_V = 50;
+const V_GAME_MAFIA_ONE = 10;
+const V_GAME_MAFIA_TWO = 11;
+const V_GAME_MAFIA_THREE = 12;
+const V_GAME_MAFIA_ONE_DE = 13;
+
+// ----------------------------------------------------------------------------
+
 // Configuration
 let nametagFont = null;
 let afkStatusFont = null;
@@ -107,32 +122,32 @@ function drawNametag(screenPos, health, armour, text, ping, alpha, distance, col
 
 function updateNametags(element) {
 	if (localPlayer != null) {
-		let playerPos = (game.game == 10) ? localPlayer.neckPosition : localPlayer.position;
-		let elementPos = (game.game == 10 && typeof element.neckPosition != "undefined") ? element.neckPosition : element.position;
+		let playerPos = (game.game == V_GAME_MAFIA_ONE) ? localPlayer.neckPosition : localPlayer.position;
+		let elementPos = (game.game == V_GAME_MAFIA_ONE && typeof element.neckPosition != "undefined") ? element.neckPosition : element.position;
 		//let client = getClientFromPlayer(element);
 
-		if(game.game != 10) {
+		if(game.game != V_GAME_MAFIA_ONE) {
 			elementPos.z += 0.9;
 		} else {
 			elementPos.y += 0.4;
 		}
 
 		let screenPos = getScreenFromWorldPosition(elementPos);
-		if (screenPos.z >= 0.0 || game.game == 10) {
+		if (screenPos.z >= 0.0 || game.game == V_GAME_MAFIA_ONE) {
 			let health = element.health / 100.0;
 			if (health > 1.0) {
 				health = 1.0;
 			}
 
 			let armour = 0;
-			if(game.game != 10) {
+			if(game.game != V_GAME_MAFIA_ONE) {
 				armour = element.armour / 100.0;
 				if (armour > 1.0) {
 					armour = 1.0;
 				}
 			}
 
-			if (game.game == GAME_GTA_III && skin == 109) {
+			if (game.game == V_GAME_GTA_III && skin == 109) {
 				// Mickey Hamfists is ridiculously tall. Raise the nametag for him a bit
 				screenPos.y -= 20;
 			} else {
