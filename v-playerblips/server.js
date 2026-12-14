@@ -34,6 +34,11 @@ function attachBlipToPed(ped) {
 
 // Add blips to existing players
 bindEventHandler("OnResourceStart", thisResource, (event, resource) => {
+	// Mafia 2 has no blip elements, the client puts players on the game's own map instead
+	if (typeof GAME_MAFIA_TWO != "undefined" && server.game == GAME_MAFIA_TWO) {
+		return;
+	}
+
 	getClients().forEach(function (client) {
 		if (client.player != null) {
 			client.player.streamInDistance = 999998;
@@ -47,7 +52,7 @@ bindEventHandler("OnResourceStart", thisResource, (event, resource) => {
 
 // Add blips to players when they spawn
 addEventHandler("OnPedSpawn", (event, ped) => {
-	if (ped.isType(ELEMENT_PLAYER)) {
+	if (!(typeof GAME_MAFIA_TWO != "undefined" && server.game == GAME_MAFIA_TWO) && ped.isType(ELEMENT_PLAYER)) {
 		attachBlipToPed(ped);
 	}
 });
