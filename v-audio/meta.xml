@@ -1,6 +1,9 @@
 <meta>
 	<info author="Vortrex" version="1.0" description="Custom positional audio sounds" />
 
+	<!-- Downloaded early: crp-gamemode depends on it, and the gamemode should finish downloading before content resources (higher = earlier, see Galactic-meta-download-ordering.md) -->
+	<download_priority_group>101</download_priority_group>
+
 	<script src="client.js" type="client" language="javascript" />
 	<script src="server.js" type="server" language="javascript" />
 </meta>

@@ -1,6 +1,9 @@
 <meta>
 	<info title="v-fixes" author="Vortrex" version="1.0" description="Fixes and workarounds for GTA Connected" />
 
+	<!-- Downloaded early: crp-gamemode depends on it, and the gamemode should finish downloading before content resources (higher = earlier, see Galactic-meta-download-ordering.md) -->
+	<download_priority_group>102</download_priority_group>
+
 	<script src="server.js" type="server" language="javascript" />
 	<script src="client.js" type="client" language="javascript" />
 </meta>
