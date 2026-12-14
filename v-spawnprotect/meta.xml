@@ -1,7 +1,6 @@
 <meta>
 	<info author="Vortrex" description="Protect spawn area" />
 
+	<script src="server.js" type="server" language="javascript" />
 	<script src="client.js" type="client" language="javascript" />
-
-	<file src="config.json" type="client" />
 </meta>

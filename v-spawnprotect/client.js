@@ -2,7 +2,23 @@
 
 // ----------------------------------------------------------------------------
 
+// Games
+const V_GAME_GTA_III = 1;
+const V_GAME_GTA_VC = 2;
+const V_GAME_GTA_SA = 3;
+const V_GAME_GTA_UG = 4;
+const V_GAME_GTA_IV = 5;
+const V_GAME_GTA_IV_EFLC = 6;
+const V_GAME_GTA_V = 50;
+const V_GAME_MAFIA_ONE = 10;
+const V_GAME_MAFIA_TWO = 11;
+const V_GAME_MAFIA_THREE = 12;
+const V_GAME_MAFIA_ONE_DE = 13;
+
+// ----------------------------------------------------------------------------
+
 let scriptConfig = null;
+let configNetworkEventName = "v.spawnprotect.config"; // Network event used to get the config from the server
 
 // ----------------------------------------------------------------------------
 
@@ -41,22 +57,48 @@ bindEventHandler("OnResourceStart", thisResource, (event, resource) => {
 // ----------------------------------------------------------------------------
 
 bindEventHandler("OnResourceReady", thisResource, (event, resource) => {
-    loadConfig();
+    triggerNetworkEvent(configNetworkEventName);
 });
 
 // ----------------------------------------------------------------------------
 
+addNetworkHandler(configNetworkEventName, (configText) => {
+    scriptConfig = JSON.parse(configText);
+    if (scriptConfig == null) {
+        console.error(`[${thisResource.name}] Could not parse config received from server`);
+        return false;
+    }
+
+    fixMissingConfigStuff();
+});
+
+// ----------------------------------------------------------------------------
+
+let spawnProtected = null;
+
 addEventHandler("OnDrawnHUD", function (event, deltaTime) {
-    if (isPlayerInSpawnProtectionArea()) {
+    let state = isPlayerInSpawnProtectionArea();
+    if (state) {
         if (scriptConfig.showSpawnProtectionMessage == true) {
             if (spawnProtectionMessageFont != null) {
                 spawnProtectionMessageFont.render(spawnProtectionMessageText, [0, game.height - 30], game.width, 0.5, 0.0, spawnProtectionMessageFont.size, spawnProtectionMessageColour, true, true, false, true);
             }
         }
-        natives.setCharProofs(localPlayer, true, true, true, true, true);
-    } else {
-        natives.setCharProofs(localPlayer, false, false, false, false, false);
     }
+
+    if (localPlayer == null || spawnProtected === state) {
+        return;
+    }
+
+    if (typeof natives != "undefined") {
+        natives.setCharProofs(localPlayer, state, state, state, state, state);
+    } else if (game.game == V_GAME_MAFIA_TWO) {
+        localPlayer.invulnerable = state;
+    } else {
+        return;
+    }
+
+    spawnProtected = state;
 });
 
 // ----------------------------------------------------------------------------
@@ -67,9 +109,14 @@ function isPlayerInSpawnProtectionArea() {
     }
 
     for (let i in scriptConfig.spawnProtectionAreas) {
-        if (doesGameMatch(scriptConfig.spawnProtectionAreas[i][0]), game.game) {
-            if (localPlayer.position.distance(scriptConfig.spawnProtectionAreas[i][1]) <= scriptConfig.spawnProtectionAreas[i][2]) {
-                if (game.game == GAME_GTA_IV) {
+        if (doesGameMatch(scriptConfig.spawnProtectionAreas[i][0], game.game)) {
+            let areaPosition = scriptConfig.spawnProtectionAreas[i][1];
+            if (Array.isArray(areaPosition)) {
+                areaPosition = new Vec3(areaPosition[0], areaPosition[1], areaPosition[2]);
+            }
+
+            if (localPlayer != null && localPlayer.position.distance(areaPosition) <= scriptConfig.spawnProtectionAreas[i][2]) {
+                if (game.game == V_GAME_GTA_IV) {
                     if (scriptConfig.spawnProtectionAreas[i][3] == game.ivGamemode) {
                         return true;
                     }
@@ -91,29 +138,6 @@ function canSpawnVehiclesInProtectedArea() {
     }
 
     return scriptConfig.canSpawnVehiclesInProtectedArea;
-}
-
-// ----------------------------------------------------------------------------
-
-function loadConfig() {
-    let configFile = loadTextFile("config.json");
-    if (configFile == "") {
-        console.error(`[${thisResource.name}] Could not load config.json. Resource stopping ...`);
-        thisResource.stop();
-        return false;
-    }
-
-    //console.log("Loaded config file contents successfully.");
-
-    scriptConfig = JSON.parse(configFile);
-    if (scriptConfig == null) {
-        console.error(`[${thisResource.name}] Could not parse config.json. Resource stopping ...`);
-        thisResource.stop();
-        return false;
-    }
-
-    fixMissingConfigStuff();
-    //console.log("Parsed config file successfully.");
 }
 
 // ----------------------------------------------------------------------------
