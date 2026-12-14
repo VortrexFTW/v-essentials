@@ -1,38 +1,131 @@
 "use strict";
 
+let scriptConfig = null;
+let configFileName = "config.json"; // Local config file (gitignored, not committed). Missing values are filled in with the defaults below
+
+// Defaults used to fill in anything missing from the config file
+let defaultStartHour = 12;
+let defaultStartMinute = 0;
+let defaultUseRealTime = true;
+let defaultTimeZone = "America/New_York";
+let defaultLocale = "en-US";
+
+// The time Mafia 2 clients should have, since its clock is only on the client
+let currentHour = 12;
+let currentMinute = 0;
+
+// ----------------------------------------------------------------------------
+
+// Games
+const V_GAME_GTA_III = 1;
+const V_GAME_GTA_VC = 2;
+const V_GAME_GTA_SA = 3;
+const V_GAME_GTA_UG = 4;
+const V_GAME_GTA_IV = 5;
+const V_GAME_GTA_IV_EFLC = 6;
+const V_GAME_GTA_V = 50;
+const V_GAME_MAFIA_ONE = 10;
+const V_GAME_MAFIA_TWO = 11;
+const V_GAME_MAFIA_THREE = 12;
+const V_GAME_MAFIA_ONE_DE = 13;
+
 // ----------------------------------------------------------------------------
 
 bindEventHandler("OnResourceStart", thisResource, (event, resource) => {
-    scriptConfig = JSON.parse(loadTextFile("config.json"));
-    if (!scriptConfig) {
-        console.log("[v.time] Could not load config.json. Resource stopping ...");
+    // Load the config. A missing file is created with the defaults.
+    let configFile = loadTextFile(configFileName);
+    let isNewConfig = (configFile == null || configFile == "");
+    if (isNewConfig) {
+        console.log(`[${thisResource.name}] ${configFileName} not found. A new one will be created ...`);
+        scriptConfig = {};
+    } else {
+        scriptConfig = JSON.parse(configFile);
+        if (scriptConfig == null) {
+            console.error(`[${thisResource.name}] Could not parse ${configFileName}. Resource stopping ...`);
+            event.preventDefault();
+            return false;
+        }
+    }
+
+    // Fill in any missing config values with defaults, and save the config file if anything changed
+    let oldConfig = JSON.stringify(scriptConfig, null, '\t');
+
+    if (typeof scriptConfig.startHour == "undefined") {
+        scriptConfig.startHour = defaultStartHour;
+    }
+
+    if (typeof scriptConfig.startMinute == "undefined") {
+        scriptConfig.startMinute = defaultStartMinute;
+    }
+
+    if (typeof scriptConfig.useRealTime == "undefined") {
+        scriptConfig.useRealTime = defaultUseRealTime;
+    }
+
+    if (typeof scriptConfig.timeZone == "undefined") {
+        scriptConfig.timeZone = defaultTimeZone;
+    }
+
+    if (typeof scriptConfig.locale == "undefined") {
+        scriptConfig.locale = defaultLocale;
+    }
+
+    let newConfig = JSON.stringify(scriptConfig, null, '\t');
+    if (oldConfig != newConfig || isNewConfig) {
+        console.log(`[${thisResource.name}] Fixed missing config stuff`);
+        saveTextFile(configFileName, newConfig);
+    }
+
+    if (server.game == V_GAME_MAFIA_ONE) {
+        console.warn("Time is not available on Mafia: The City of Lost Heaven!");
         event.preventDefault();
         return false;
     }
 
-    if (server.game == 10) {
-        console.warn("Time is not available on Mafia: The City of Lost Heaven!");
-        event.preventDefault();
-    }
-
     if (scriptConfig.useRealTime == true) {
-        addEventHandler("OnProcess", updateTime);
+        updateRealTime();
+        setInterval(updateRealTime, 1000);
     } else {
-        game.time.hour = Number(scriptConfig.startHour);
-        game.time.minute = Number(scriptConfig.startMinute);
+        setTime(Number(scriptConfig.startHour), Number(scriptConfig.startMinute));
     }
 });
 
 // ----------------------------------------------------------------------------
 
-function updateRealTime(event, deltaTime) {
+function updateRealTime() {
     let date = new Date();
     date = new Date(date.toLocaleString(scriptConfig.locale, {
         timeZone: scriptConfig.timeZone
     }));
 
-    game.time.hour = date.getHours();
-    game.time.minute = date.getMinutes();
+    setTime(date.getHours(), date.getMinutes());
 }
+
+// ----------------------------------------------------------------------------
+
+function setTime(hour, minute) {
+    if (server.game == V_GAME_MAFIA_TWO) {
+        if (hour == currentHour && minute == currentMinute) {
+            return;
+        }
+
+        currentHour = hour;
+        currentMinute = minute;
+        triggerNetworkEvent("v.time", null, hour, minute);
+        return;
+    }
+
+    game.time.hour = hour;
+    game.time.minute = minute;
+}
+
+// ----------------------------------------------------------------------------
+
+// Mafia 2 clients ask once the city is up, the time can't be set before that
+addNetworkHandler("v.time", (client) => {
+    if (server.game == V_GAME_MAFIA_TWO) {
+        triggerNetworkEvent("v.time", client, currentHour, currentMinute);
+    }
+});
 
 // ----------------------------------------------------------------------------
