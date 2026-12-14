@@ -2,27 +2,52 @@
 
 // ----------------------------------------------------------------------------
 
+// Games
+const V_GAME_GTA_III = 1;
+const V_GAME_GTA_VC = 2;
+const V_GAME_GTA_SA = 3;
+const V_GAME_GTA_UG = 4;
+const V_GAME_GTA_IV = 5;
+const V_GAME_GTA_IV_EFLC = 6;
+const V_GAME_GTA_V = 50;
+const V_GAME_MAFIA_ONE = 10;
+const V_GAME_MAFIA_TWO = 11;
+const V_GAME_MAFIA_THREE = 12;
+const V_GAME_MAFIA_ONE_DE = 13;
+
+// ----------------------------------------------------------------------------
+
 let deathMessageColour = toColour(237, 67, 55, 255);
 
 // ----------------------------------------------------------------------------
 
 // This code will work for any named ped...
-addEventHandler("OnPedWasted", function(event, ped, attacker, weapon, pedPiece) {
+// The Mafia servers have OnPedDeath (no weapon) instead of OnPedWasted
+addEventHandler((server.game >= V_GAME_MAFIA_ONE) ? "OnPedDeath" : "OnPedWasted", function(event, ped, attacker, weapon, pedPiece) {
 	if(ped.isType(ELEMENT_PLAYER)) {
+		let pedClient = getClientFromPlayerElement(ped);
+		let pedName = (pedClient != null) ? pedClient.name : ped.name;
 		if(attacker) {
 			if(attacker.isType(ELEMENT_PLAYER)) {
-				message(`${attacker.name} killed ${ped.name} with ${weaponNames[server.game][weapon]}`, deathMessageColour);
+				let attackerClient = getClientFromPlayerElement(attacker);
+				let attackerName = (attackerClient != null) ? attackerClient.name : attacker.name;
+				let weaponName = (server.game < V_GAME_MAFIA_ONE && typeof weaponNames[server.game] != "undefined" && weapon != null) ? weaponNames[server.game][weapon] : undefined;
+				if(typeof weaponName != "undefined") {
+					message(`${attackerName} killed ${pedName} with ${weaponName}`, deathMessageColour);
+				} else {
+					message(`${attackerName} killed ${pedName}`, deathMessageColour);
+				}
 			} else {
-				message(`Something killed ${ped.name}`, deathMessageColour);
+				message(`Something killed ${pedName}`, deathMessageColour);
 			}
 		} else {
-			message(`${ped.name} died}`, deathMessageColour);
+			message(`${pedName} died`, deathMessageColour);
 		}
 	}
 });
 
 let weaponNames = {
-	[GAME_GTA_III]: [ // GTA III
+	[V_GAME_GTA_III]: [ // GTA III
 		"Fist",
 		"Bat",
 		"Pistol",
@@ -36,7 +61,7 @@ let weaponNames = {
 		"Molotov",
 		"Grenade"
 	],
-	[GAME_GTA_VC]: [ // GTA VC
+	[V_GAME_GTA_VC]: [ // GTA VC
 		"Fist",
 		"Brass Knuckles",
 		"Screwdriver",
@@ -72,7 +97,7 @@ let weaponNames = {
 		"M60",
 		"Minigun"
 	],
-	[GAME_GTA_SA]: [ // GTA San Andreas
+	[V_GAME_GTA_SA]: [ // GTA San Andreas
 		"Fist",
 		"Brass Knuckles",
 		"Golf Club",
@@ -124,7 +149,7 @@ let weaponNames = {
 		"Jetpack",
 		"Skateboard"
 	],
-	[GAME_GTA_IV]: [ // GTA IV
+	[V_GAME_GTA_IV]: [ // GTA IV
 		"Fist",
 		"Bat",
 		"Pool Cue",
@@ -172,7 +197,7 @@ let weaponNames = {
 		"EFLC Weapon 24",
 		"Camera",
 	],
-	[GAME_MAFIA_ONE]: {	// Mafia 1
+	[V_GAME_MAFIA_ONE]: {	// Mafia 1
 		2: "Knuckle Duster",
 		3: "Knife",
 		4: "Baseball Bat",
