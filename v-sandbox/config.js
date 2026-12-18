@@ -34,6 +34,7 @@ let civilianFollowStopDistance = [null, 5, 5, 5, 5, 5, 5];
 let civilianFollowRunDistance = [null, 10, 10, 10, 10, 10, 10];
 let civilianFollowSprintDistance = [null, 25, 25, 25, 25, 25, 25];
 let civilianFacingEnabled = [null, true, true, true, true, true, true];
+let civilianUpdateInterval = 100; // ms between updates for following/facing civilians
 let civilianFlipOffEnabled = [null, true, true, true, true, true, true];
 let civilianFlipOffDistance = [null, 2, 2, 2, 2, 2, 2];
 
@@ -48,5 +49,8 @@ let customTrainsEnabled = true;
 // v-fixes applies element changes from element data (v.* keys). One-off actions (explode, kill, play anim, etc) are
 // set and then removed after this long (ms), so they aren't applied again when the element streams in later.
 let actionDataRemoveDelay = 1000;
+
+// How often (ms) each client sends its position to the server, for /goto and other commands that use it
+let playerPositionSendInterval = 250;
 
 // ----------------------------------------------------------------------------

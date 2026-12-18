@@ -27,6 +27,7 @@ addNetworkHandler(`sb.c.wander`, function (client, civilianIds, wanderPath) {
 		}
 
 		civilian.setData(`v.wander`, wanderPath, true);
+		triggerNetworkEvent(`v.data`, null, civilian.id, `v.wander`);
 	});
 });
 
@@ -40,6 +41,7 @@ addNetworkHandler(`sb.c.stay`, function (client, civilianIds, stayState) {
 		}
 
 		civilian.setData(`v.stayInSamePlace`, stayState, true);
+		triggerNetworkEvent(`v.data`, null, civilian.id, `v.stayInSamePlace`);
 	});
 });
 
@@ -78,6 +80,7 @@ addNetworkHandler(`sb.c.walkfwd`, function (client, civilianIds, distance) {
 
 		let position = getPosInFrontOfPos(civilian.position, civilian.heading, distance);
 		civilian.setData(`v.walkTo`, [position.x, position.y, position.z], true);
+		triggerNetworkEvent(`v.data`, null, civilian.id, `v.walkTo`);
 		setTimeout(function () {
 			if (civilian.id != -1 && civilian.getData(`v.walkTo`) != null) {
 				civilian.removeData(`v.walkTo`);
@@ -97,6 +100,7 @@ addNetworkHandler(`sb.c.runfwd`, function (client, civilianIds, distance) {
 
 		let position = getPosInFrontOfPos(civilian.position, civilian.heading, distance);
 		civilian.setData(`v.runTo`, [position.x, position.y, position.z], true);
+		triggerNetworkEvent(`v.data`, null, civilian.id, `v.runTo`);
 		setTimeout(function () {
 			if (civilian.id != -1 && civilian.getData(`v.runTo`) != null) {
 				civilian.removeData(`v.runTo`);
@@ -116,6 +120,7 @@ addNetworkHandler(`sb.c.sprintfwd`, function (client, civilianIds, distance) {
 
 		let position = getPosInFrontOfPos(civilian.position, civilian.heading, distance);
 		civilian.setData(`v.sprintTo`, [position.x, position.y, position.z], true);
+		triggerNetworkEvent(`v.data`, null, civilian.id, `v.sprintTo`);
 		setTimeout(function () {
 			if (civilian.id != -1 && civilian.getData(`v.sprintTo`) != null) {
 				civilian.removeData(`v.sprintTo`);
@@ -134,6 +139,7 @@ addNetworkHandler(`sb.c.walkto`, function (client, civilianIds, position) {
 		}
 
 		civilian.setData(`v.walkTo`, [position.x, position.y, position.z], true);
+		triggerNetworkEvent(`v.data`, null, civilian.id, `v.walkTo`);
 		setTimeout(function () {
 			if (civilian.id != -1 && civilian.getData(`v.walkTo`) != null) {
 				civilian.removeData(`v.walkTo`);
@@ -152,6 +158,7 @@ addNetworkHandler(`sb.c.lookat`, function (client, civilianIds, position, durati
 		}
 
 		civilian.setData(`v.lookAt`, [position.x, position.y, position.z, duration], true);
+		triggerNetworkEvent(`v.data`, null, civilian.id, `v.lookAt`);
 		setTimeout(function () {
 			if (civilian.id != -1 && civilian.getData(`v.lookAt`) != null) {
 				civilian.removeData(`v.lookAt`);
@@ -170,6 +177,7 @@ addNetworkHandler(`sb.c.runto`, function (client, civilianIds, position) {
 		}
 
 		civilian.setData(`v.runTo`, [position.x, position.y, position.z], true);
+		triggerNetworkEvent(`v.data`, null, civilian.id, `v.runTo`);
 		setTimeout(function () {
 			if (civilian.id != -1 && civilian.getData(`v.runTo`) != null) {
 				civilian.removeData(`v.runTo`);
@@ -188,6 +196,7 @@ addNetworkHandler(`sb.c.sprintto`, function (client, civilianIds, position) {
 		}
 
 		civilian.setData(`v.sprintTo`, [position.x, position.y, position.z], true);
+		triggerNetworkEvent(`v.data`, null, civilian.id, `v.sprintTo`);
 		setTimeout(function () {
 			if (civilian.id != -1 && civilian.getData(`v.sprintTo`) != null) {
 				civilian.removeData(`v.sprintTo`);
@@ -206,6 +215,7 @@ addNetworkHandler(`sb.c.crouch`, function (client, civilianIds, crouchState) {
 		}
 
 		civilian.setData(`v.crouching`, crouchState, true);
+		triggerNetworkEvent(`v.data`, null, civilian.id, `v.crouching`);
 	});
 });
 
@@ -219,6 +229,7 @@ addNetworkHandler(`sb.c.threat.add`, function (client, civilianIds, threatId) {
 		}
 
 		civilian.setData(`v.threatSearch`, threatId, true);
+		triggerNetworkEvent(`v.data`, null, civilian.id, `v.threatSearch`);
 		setTimeout(function () {
 			if (civilian.id != -1 && civilian.getData(`v.threatSearch`) != null) {
 				civilian.removeData(`v.threatSearch`);
@@ -237,6 +248,7 @@ addNetworkHandler(`sb.c.threat.clr`, function (client, civilianIds) {
 		}
 
 		civilian.setData(`v.clearThreatSearch`, true, true);
+		triggerNetworkEvent(`v.data`, null, civilian.id, `v.clearThreatSearch`);
 		setTimeout(function () {
 			if (civilian.id != -1 && civilian.getData(`v.clearThreatSearch`) != null) {
 				civilian.removeData(`v.clearThreatSearch`);
@@ -255,6 +267,7 @@ addNetworkHandler(`sb.c.stats`, function (client, civilianIds, pedStat) {
 		}
 
 		civilian.setData(`v.pedStats`, pedStat, true);
+		triggerNetworkEvent(`v.data`, null, civilian.id, `v.pedStats`);
 		setTimeout(function () {
 			if (civilian.id != -1 && civilian.getData(`v.pedStats`) != null) {
 				civilian.removeData(`v.pedStats`);
@@ -288,6 +301,7 @@ addNetworkHandler(`sb.c.pos`, function (client, civilianIds, position) {
 
 		// Only the syncer applies it (in v-fixes)
 		civilian.setData(`v.position`, position, true);
+		triggerNetworkEvent(`v.data`, null, civilian.id, `v.position`);
 		setTimeout(function () {
 			if (civilian.id != -1 && civilian.getData(`v.position`) != null) {
 				civilian.removeData(`v.position`);
@@ -306,6 +320,7 @@ addNetworkHandler(`sb.c.aimat`, function (client, civilianIds, elementId) {
 		}
 
 		civilian.setData(`v.pointGunAt`, elementId, true);
+		triggerNetworkEvent(`v.data`, null, civilian.id, `v.pointGunAt`);
 		setTimeout(function () {
 			if (civilian.id != -1 && civilian.getData(`v.pointGunAt`) != null) {
 				civilian.removeData(`v.pointGunAt`);
@@ -324,6 +339,7 @@ addNetworkHandler(`sb.c.warpintoveh`, function (client, civilianIds, vehicle, se
 		}
 
 		civilian.setData(`v.warpIntoVehicle`, [vehicle.id, seatID], true);
+		triggerNetworkEvent(`v.data`, null, civilian.id, `v.warpIntoVehicle`);
 		setTimeout(function () {
 			if (civilian.id != -1 && civilian.getData(`v.warpIntoVehicle`) != null) {
 				civilian.removeData(`v.warpIntoVehicle`);
@@ -342,6 +358,7 @@ addNetworkHandler(`sb.c.enterveh`, function (client, civilianIds, vehicle, drive
 		}
 
 		civilian.setData(`v.enterVehicle`, [vehicle.id, driver], true);
+		triggerNetworkEvent(`v.data`, null, civilian.id, `v.enterVehicle`);
 		setTimeout(function () {
 			if (civilian.id != -1 && civilian.getData(`v.enterVehicle`) != null) {
 				civilian.removeData(`v.enterVehicle`);
@@ -360,6 +377,7 @@ addNetworkHandler(`sb.c.exitveh`, function (client, civilianIds) {
 		}
 
 		civilian.setData(`v.exitVehicle`, true, true);
+		triggerNetworkEvent(`v.data`, null, civilian.id, `v.exitVehicle`);
 		setTimeout(function () {
 			if (civilian.id != -1 && civilian.getData(`v.exitVehicle`) != null) {
 				civilian.removeData(`v.exitVehicle`);
@@ -378,6 +396,7 @@ addNetworkHandler(`sb.c.god`, function (client, civilianIds, godMode) {
 		}
 
 		civilian.setData(`v.invincible`, godMode, true);
+		triggerNetworkEvent(`v.data`, null, civilian.id, `v.invincible`);
 	});
 });
 
@@ -391,6 +410,7 @@ addNetworkHandler(`sb.c.hailtaxi`, function (client, civilianIds) {
 		}
 
 		civilian.setData(`v.hailTaxi`, true, true);
+		triggerNetworkEvent(`v.data`, null, civilian.id, `v.hailTaxi`);
 		setTimeout(function () {
 			if (civilian.id != -1 && civilian.getData(`v.hailTaxi`) != null) {
 				civilian.removeData(`v.hailTaxi`);
@@ -409,6 +429,7 @@ addNetworkHandler(`sb.c.resurrect`, function (client, civilianIds) {
 		}
 
 		civilian.setData(`v.resurrect`, true, true);
+		triggerNetworkEvent(`v.data`, null, civilian.id, `v.resurrect`);
 		setTimeout(function () {
 			if (civilian.id != -1 && civilian.getData(`v.resurrect`) != null) {
 				civilian.removeData(`v.resurrect`);
@@ -437,8 +458,10 @@ addNetworkHandler(`sb.c.gun`, function (client, civilianIds, weaponId, ammo, hol
 		// v-fixes calls giveWeapon(weapon, ammo, holdGun) with these
 		if (server.game == V_GAME_MAFIA_ONE) {
 			civilian.setData(`v.weapon`, [weaponId, holdGun, ammo], true);
+			triggerNetworkEvent(`v.data`, null, civilian.id, `v.weapon`);
 		} else {
 			civilian.setData(`v.weapon`, [weaponId, ammo, 0, holdGun], true);
+			triggerNetworkEvent(`v.data`, null, civilian.id, `v.weapon`);
 		}
 	});
 });
@@ -458,6 +481,7 @@ addNetworkHandler(`sb.c.nogun`, function (client, civilianIds) {
 		}
 
 		civilian.setData(`v.clearWeapons`, true, true);
+		triggerNetworkEvent(`v.data`, null, civilian.id, `v.clearWeapons`);
 		setTimeout(function () {
 			if (civilian.id != -1 && civilian.getData(`v.clearWeapons`) != null) {
 				civilian.removeData(`v.clearWeapons`);
@@ -477,6 +501,7 @@ addNetworkHandler(`sb.c.walkstyle`, function (client, civilianIds, walkStyle) {
 
 		// GTA IV uses anim group names, the others use IDs
 		civilian.setData(`v.walkStyle`, (isNaN(walkStyle)) ? walkStyle : Number(walkStyle), true);
+		triggerNetworkEvent(`v.data`, null, civilian.id, `v.walkStyle`);
 	});
 });
 
@@ -490,6 +515,7 @@ addNetworkHandler(`sb.c.jump`, function (client, civilianIds) {
 		}
 
 		civilian.setData(`v.jump`, true, true);
+		triggerNetworkEvent(`v.data`, null, civilian.id, `v.jump`);
 		setTimeout(function () {
 			if (civilian.id != -1 && civilian.getData(`v.jump`) != null) {
 				civilian.removeData(`v.jump`);
@@ -509,6 +535,7 @@ addNetworkHandler(`sb.c.stamina`, function (client, civilianIds, stamina) {
 
 		// Changes while running, so it's applied once instead of again on stream-in
 		civilian.setData(`v.stamina`, stamina, true);
+		triggerNetworkEvent(`v.data`, null, civilian.id, `v.stamina`);
 		setTimeout(function () {
 			if (civilian.id != -1 && civilian.getData(`v.stamina`) != null) {
 				civilian.removeData(`v.stamina`);
@@ -527,6 +554,7 @@ addNetworkHandler(`sb.c.staminadur`, function (client, civilianIds, staminaDurat
 		}
 
 		civilian.setData(`v.staminaDuration`, staminaDuration, true);
+		triggerNetworkEvent(`v.data`, null, civilian.id, `v.staminaDuration`);
 	});
 });
 
@@ -540,6 +568,7 @@ addNetworkHandler(`sb.c.torsorot`, function (client, civilianIds, rotation) {
 		}
 
 		civilian.setData(`v.torsoRotation`, rotation, true);
+		triggerNetworkEvent(`v.data`, null, civilian.id, `v.torsoRotation`);
 	});
 });
 
@@ -553,6 +582,7 @@ addNetworkHandler(`sb.c.armour`, function (client, civilianIds, armour) {
 		}
 
 		civilian.setData(`v.armour`, armour, true);
+		triggerNetworkEvent(`v.data`, null, civilian.id, `v.armour`);
 		setTimeout(function () {
 			if (civilian.id != -1 && civilian.getData(`v.armour`) != null) {
 				civilian.removeData(`v.armour`);
@@ -571,6 +601,7 @@ addNetworkHandler(`sb.c.coll`, function (client, civilianIds, collisionsEnabled)
 		}
 
 		civilian.setData(`v.collisions`, collisionsEnabled, true);
+		triggerNetworkEvent(`v.data`, null, civilian.id, `v.collisions`);
 	});
 });
 
@@ -584,6 +615,7 @@ addNetworkHandler(`sb.c.waitstate`, function (client, civilianIds, waitState, ti
 		}
 
 		civilian.setData(`v.waitState`, [waitState, time], true);
+		triggerNetworkEvent(`v.data`, null, civilian.id, `v.waitState`);
 		setTimeout(function () {
 			if (civilian.id != -1 && civilian.getData(`v.waitState`) != null) {
 				civilian.removeData(`v.waitState`);
@@ -629,9 +661,11 @@ addNetworkHandler(`sb.c.carry`, function (client, civilianIds, model, x, y, z) {
 		if (model == null) {
 			if (civilian.getData(`v.carry`) != null) {
 				civilian.removeData(`v.carry`);
+				triggerNetworkEvent(`v.data`, null, civilian.id, `v.carry`);
 			}
 		} else {
 			civilian.setData(`v.carry`, [model, x, y, z], true);
+			triggerNetworkEvent(`v.data`, null, civilian.id, `v.carry`);
 		}
 	});
 });
@@ -646,6 +680,7 @@ addNetworkHandler(`sb.c.anim`, function (client, civilianIds, animName) {
 		}
 
 		civilian.setData(`v.anim`, animName, true);
+		triggerNetworkEvent(`v.data`, null, civilian.id, `v.anim`);
 		setTimeout(function () {
 			if (civilian.id != -1 && civilian.getData(`v.anim`) != null) {
 				civilian.removeData(`v.anim`);
@@ -665,6 +700,7 @@ addNetworkHandler(`sb.c.animstop`, function (client, civilianIds, animName) {
 
 		// true stops any animation
 		civilian.setData(`v.stopAnim`, (animName != null) ? animName : true, true);
+		triggerNetworkEvent(`v.data`, null, civilian.id, `v.stopAnim`);
 		setTimeout(function () {
 			if (civilian.id != -1 && civilian.getData(`v.stopAnim`) != null) {
 				civilian.removeData(`v.stopAnim`);
@@ -683,6 +719,7 @@ addNetworkHandler(`sb.c.kill`, function (client, civilianIds) {
 		}
 
 		civilian.setData(`v.kill`, true, true);
+		triggerNetworkEvent(`v.data`, null, civilian.id, `v.kill`);
 		setTimeout(function () {
 			if (civilian.id != -1 && civilian.getData(`v.kill`) != null) {
 				civilian.removeData(`v.kill`);
@@ -701,6 +738,7 @@ addNetworkHandler(`sb.c.revive`, function (client, civilianIds) {
 		}
 
 		civilian.setData(`v.revive`, true, true);
+		triggerNetworkEvent(`v.data`, null, civilian.id, `v.revive`);
 		setTimeout(function () {
 			if (civilian.id != -1 && civilian.getData(`v.revive`) != null) {
 				civilian.removeData(`v.revive`);
@@ -728,6 +766,7 @@ addNetworkHandler(`sb.c.dropgun`, function (client, civilianIds) {
 		}
 
 		civilian.setData(`v.dropWeapon`, true, true);
+		triggerNetworkEvent(`v.data`, null, civilian.id, `v.dropWeapon`);
 		setTimeout(function () {
 			if (civilian.id != -1 && civilian.getData(`v.dropWeapon`) != null) {
 				civilian.removeData(`v.dropWeapon`);
@@ -746,6 +785,7 @@ addNetworkHandler(`sb.c.reload`, function (client, civilianIds) {
 		}
 
 		civilian.setData(`v.reloadWeapon`, true, true);
+		triggerNetworkEvent(`v.data`, null, civilian.id, `v.reloadWeapon`);
 		setTimeout(function () {
 			if (civilian.id != -1 && civilian.getData(`v.reloadWeapon`) != null) {
 				civilian.removeData(`v.reloadWeapon`);
@@ -764,6 +804,7 @@ addNetworkHandler(`sb.c.takegun`, function (client, civilianIds, weaponId) {
 		}
 
 		civilian.setData(`v.takeWeapon`, weaponId, true);
+		triggerNetworkEvent(`v.data`, null, civilian.id, `v.takeWeapon`);
 		setTimeout(function () {
 			if (civilian.id != -1 && civilian.getData(`v.takeWeapon`) != null) {
 				civilian.removeData(`v.takeWeapon`);
@@ -782,6 +823,7 @@ addNetworkHandler(`sb.c.headvisible`, function (client, civilianIds, state) {
 		}
 
 		civilian.setData(`v.headVisible`, state, true);
+		triggerNetworkEvent(`v.data`, null, civilian.id, `v.headVisible`);
 	});
 });
 
@@ -795,6 +837,7 @@ addNetworkHandler(`sb.c.hat`, function (client, civilianIds, state) {
 		}
 
 		civilian.setData(`v.hatVisible`, state, true);
+		triggerNetworkEvent(`v.data`, null, civilian.id, `v.hatVisible`);
 	});
 });
 
@@ -808,6 +851,7 @@ addNetworkHandler(`sb.c.prop`, function (client, civilianIds, propertyId, value)
 		}
 
 		civilian.setData(`v.property`, [propertyId, value], true);
+		triggerNetworkEvent(`v.data`, null, civilian.id, `v.property`);
 		setTimeout(function () {
 			if (civilian.id != -1 && civilian.getData(`v.property`) != null) {
 				civilian.removeData(`v.property`);
@@ -826,6 +870,7 @@ addNetworkHandler(`sb.c.grenade`, function (client, civilianIds, position) {
 		}
 
 		civilian.setData(`v.throwGrenade`, [position.x, position.y, position.z], true);
+		triggerNetworkEvent(`v.data`, null, civilian.id, `v.throwGrenade`);
 		setTimeout(function () {
 			if (civilian.id != -1 && civilian.getData(`v.throwGrenade`) != null) {
 				civilian.removeData(`v.throwGrenade`);
@@ -844,6 +889,7 @@ addNetworkHandler(`sb.c.breath`, function (client, civilianIds) {
 		}
 
 		civilian.setData(`v.breath`, true, true);
+		triggerNetworkEvent(`v.data`, null, civilian.id, `v.breath`);
 		setTimeout(function () {
 			if (civilian.id != -1 && civilian.getData(`v.breath`) != null) {
 				civilian.removeData(`v.breath`);
@@ -862,6 +908,7 @@ addNetworkHandler(`sb.c.behavior`, function (client, civilianIds, behavior) {
 		}
 
 		civilian.setData(`v.behavior`, behavior, true);
+		triggerNetworkEvent(`v.data`, null, civilian.id, `v.behavior`);
 	});
 });
 
@@ -875,6 +922,7 @@ addNetworkHandler(`sb.c.shootat`, function (client, civilianIds, position) {
 		}
 
 		civilian.setData(`v.shootAt`, [position.x, position.y, position.z], true);
+		triggerNetworkEvent(`v.data`, null, civilian.id, `v.shootAt`);
 		setTimeout(function () {
 			if (civilian.id != -1 && civilian.getData(`v.shootAt`) != null) {
 				civilian.removeData(`v.shootAt`);
@@ -893,6 +941,7 @@ addNetworkHandler(`sb.c.stop`, function (client, civilianIds) {
 		}
 
 		civilian.setData(`v.stopTask`, true, true);
+		triggerNetworkEvent(`v.data`, null, civilian.id, `v.stopTask`);
 		setTimeout(function () {
 			if (civilian.id != -1 && civilian.getData(`v.stopTask`) != null) {
 				civilian.removeData(`v.stopTask`);

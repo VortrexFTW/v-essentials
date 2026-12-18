@@ -1129,13 +1129,13 @@ addCommandHandler("singleplayer", function (cmdName, params) {
 
 // ----------------------------------------------------------------------------
 
-addEventHandler("OnProcess", function (event, deltaTime) {
+setInterval(function () {
 	if (localPlayer != null) {
 		if (isConnected) {
 			triggerNetworkEvent("v.ivplr", localPlayer.position, localPlayer.heading);
 		}
 	}
-});
+}, playerPositionSendInterval);
 
 // ----------------------------------------------------------------------------
 

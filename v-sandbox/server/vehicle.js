@@ -37,6 +37,7 @@ addNetworkHandler(`sb.v.explode`, function (client, vehicleIds) {
 		}
 
 		vehicle.setData(`v.explode`, true, true);
+		triggerNetworkEvent(`v.data`, null, vehicle.id, `v.explode`);
 		setTimeout(function () {
 			if (vehicle.id != -1 && vehicle.getData(`v.explode`) != null) {
 				vehicle.removeData(`v.explode`);
@@ -66,6 +67,7 @@ addNetworkHandler(`sb.v.siren`, function (client, vehicleIds, sirenState) {
 			vehicle.siren = sirenState;
 		}
 		vehicle.setData(`v.siren`, sirenState, true);
+		triggerNetworkEvent(`v.data`, null, vehicle.id, `v.siren`);
 	});
 });
 
@@ -87,6 +89,7 @@ addNetworkHandler(`sb.v.engine`, function (client, vehicleIds, engineState) {
 			vehicle.setEngineState(engineState, true);
 		}
 		vehicle.setData(`v.engine`, engineState, true);
+		triggerNetworkEvent(`v.data`, null, vehicle.id, `v.engine`);
 	});
 });
 
@@ -100,6 +103,7 @@ addNetworkHandler(`sb.v.radio`, function (client, vehicleIds, radioStation) {
 		}
 
 		vehicle.setData(`v.radioStation`, radioStation, true);
+		triggerNetworkEvent(`v.data`, null, vehicle.id, `v.radioStation`);
 	});
 });
 
@@ -116,6 +120,7 @@ addNetworkHandler(`sb.v.lights`, function (client, vehicleIds, lightState) {
 			vehicle.lights = lightState;
 		}
 		vehicle.setData(`v.lights`, lightState, true);
+		triggerNetworkEvent(`v.data`, null, vehicle.id, `v.lights`);
 	});
 });
 
@@ -132,6 +137,7 @@ addNetworkHandler(`sb.v.taxilight`, function (client, vehicleIds, taxiLightState
 			vehicle.taxiLight = taxiLightState;
 		}
 		vehicle.setData(`v.taxiLight`, taxiLightState, true);
+		triggerNetworkEvent(`v.data`, null, vehicle.id, `v.taxiLight`);
 	});
 });
 
@@ -160,6 +166,7 @@ addNetworkHandler(`sb.v.wheels`, function (client, vehicleIds, wheelState) {
 
 		// -1 is all wheels
 		vehicle.setData(`v.wheelStatus`, [-1, wheelState], true);
+		triggerNetworkEvent(`v.data`, null, vehicle.id, `v.wheelStatus`);
 		setTimeout(function () {
 			if (vehicle.id != -1 && vehicle.getData(`v.wheelStatus`) != null) {
 				vehicle.removeData(`v.wheelStatus`);
@@ -182,6 +189,7 @@ addNetworkHandler(`sb.v.upgrade.add`, function (client, vehicleIds, upgradeId) {
 			upgrades.push(upgradeId);
 		}
 		vehicle.setData(`v.upgrades`, upgrades, true);
+		triggerNetworkEvent(`v.data`, null, vehicle.id, `v.upgrades`);
 	});
 });
 
@@ -197,11 +205,13 @@ addNetworkHandler(`sb.v.upgrade.del`, function (client, vehicleIds, upgradeId) {
 		let upgrades = (vehicle.getData(`v.upgrades`) || []).filter((tempUpgradeId) => tempUpgradeId != upgradeId);
 		if (upgrades.length > 0) {
 			vehicle.setData(`v.upgrades`, upgrades, true);
+			triggerNetworkEvent(`v.data`, null, vehicle.id, `v.upgrades`);
 		} else if (vehicle.getData(`v.upgrades`) != null) {
 			vehicle.removeData(`v.upgrades`);
 		}
 
 		vehicle.setData(`v.removeUpgrade`, upgradeId, true);
+		triggerNetworkEvent(`v.data`, null, vehicle.id, `v.removeUpgrade`);
 		setTimeout(function () {
 			if (vehicle.id != -1 && vehicle.getData(`v.removeUpgrade`) != null) {
 				vehicle.removeData(`v.removeUpgrade`);
@@ -221,6 +231,7 @@ addNetworkHandler(`sb.v.paintjob`, function (client, vehicleIds, paintjobId) {
 
 		// v-fixes uses the livery as the paint job on GTA SA
 		vehicle.setData(`v.livery`, paintjobId, true);
+		triggerNetworkEvent(`v.data`, null, vehicle.id, `v.livery`);
 	});
 });
 
@@ -235,6 +246,7 @@ addNetworkHandler(`sb.v.doors`, function (client, vehicleIds, doorState) {
 
 		// -1 is all doors
 		vehicle.setData(`v.doorStatus`, [-1, doorState], true);
+		triggerNetworkEvent(`v.data`, null, vehicle.id, `v.doorStatus`);
 		setTimeout(function () {
 			if (vehicle.id != -1 && vehicle.getData(`v.doorStatus`) != null) {
 				vehicle.removeData(`v.doorStatus`);
@@ -253,6 +265,7 @@ addNetworkHandler(`sb.v.mission`, function (client, vehicleIds, missionID) {
 		}
 
 		vehicle.setData(`v.carMission`, missionID, true);
+		triggerNetworkEvent(`v.data`, null, vehicle.id, `v.carMission`);
 		setTimeout(function () {
 			if (vehicle.id != -1 && vehicle.getData(`v.carMission`) != null) {
 				vehicle.removeData(`v.carMission`);
@@ -277,6 +290,7 @@ addNetworkHandler(`sb.v.door`, function (client, vehicleIds, doorID, doorState) 
 		}
 
 		vehicle.setData(`v.doorStatus`, [doorID, doorState], true);
+		triggerNetworkEvent(`v.data`, null, vehicle.id, `v.doorStatus`);
 		setTimeout(function () {
 			if (vehicle.id != -1 && vehicle.getData(`v.doorStatus`) != null) {
 				vehicle.removeData(`v.doorStatus`);
@@ -295,6 +309,7 @@ addNetworkHandler(`sb.v.wheel`, function (client, vehicleIds, wheelID, wheelStat
 		}
 
 		vehicle.setData(`v.wheelStatus`, [wheelID, wheelState], true);
+		triggerNetworkEvent(`v.data`, null, vehicle.id, `v.wheelStatus`);
 		setTimeout(function () {
 			if (vehicle.id != -1 && vehicle.getData(`v.wheelStatus`) != null) {
 				vehicle.removeData(`v.wheelStatus`);
@@ -313,6 +328,7 @@ addNetworkHandler(`sb.v.alarm`, function (client, vehicleIds, alarmState) {
 		}
 
 		vehicle.setData(`v.alarm`, alarmState, true);
+		triggerNetworkEvent(`v.data`, null, vehicle.id, `v.alarm`);
 	});
 });
 
@@ -326,6 +342,7 @@ addNetworkHandler(`sb.v.horn`, function (client, vehicleIds, hornState) {
 		}
 
 		vehicle.setData(`v.horn`, hornState, true);
+		triggerNetworkEvent(`v.data`, null, vehicle.id, `v.horn`);
 	});
 });
 
@@ -343,6 +360,7 @@ addNetworkHandler(`sb.v.health`, function (client, vehicleIds, health) {
 		}
 
 		vehicle.setData(`v.health`, health, true);
+		triggerNetworkEvent(`v.data`, null, vehicle.id, `v.health`);
 		setTimeout(function () {
 			if (vehicle.id != -1 && vehicle.getData(`v.health`) != null) {
 				vehicle.removeData(`v.health`);
@@ -402,6 +420,7 @@ addNetworkHandler(`sb.v.coll`, function (client, vehicleIds, collisionState) {
 		}
 
 		vehicle.setData(`v.collisions`, collisionState, true);
+		triggerNetworkEvent(`v.data`, null, vehicle.id, `v.collisions`);
 	});
 });
 
@@ -418,6 +437,7 @@ addNetworkHandler(`sb.v.locked`, function (client, vehicleIds, lockState) {
 			vehicle.locked = !!lockState;
 		}
 		vehicle.setData(`v.locked`, lockState, true);
+		triggerNetworkEvent(`v.data`, null, vehicle.id, `v.locked`);
 	});
 });
 
@@ -431,6 +451,7 @@ addNetworkHandler(`sb.v.god`, function (client, vehicleIds, godMode) {
 		}
 
 		vehicle.setData(`v.invincible`, godMode, true);
+		triggerNetworkEvent(`v.data`, null, vehicle.id, `v.invincible`);
 	});
 });
 
@@ -444,6 +465,7 @@ addNetworkHandler(`sb.v.cruisespeed`, function (client, vehicleIds, cruiseSpeed)
 		}
 
 		vehicle.setData(`v.cruiseSpeed`, cruiseSpeed, true);
+		triggerNetworkEvent(`v.data`, null, vehicle.id, `v.cruiseSpeed`);
 		setTimeout(function () {
 			if (vehicle.id != -1 && vehicle.getData(`v.cruiseSpeed`) != null) {
 				vehicle.removeData(`v.cruiseSpeed`);
@@ -462,6 +484,7 @@ addNetworkHandler(`sb.v.petroltankhealth`, function (client, vehicleIds, petrolT
 		}
 
 		vehicle.setData(`v.petrolTankHealth`, petrolTankHealth, true);
+		triggerNetworkEvent(`v.data`, null, vehicle.id, `v.petrolTankHealth`);
 		setTimeout(function () {
 			if (vehicle.id != -1 && vehicle.getData(`v.petrolTankHealth`) != null) {
 				vehicle.removeData(`v.petrolTankHealth`);
@@ -485,6 +508,7 @@ addNetworkHandler(`sb.v.engineHealth`, function (client, vehicleIds, engineHealt
 
 		// v-fixes stores engine damage, which is the inverse of engine health
 		vehicle.setData(`v.engineDamage`, 1000 - engineHealth, true);
+		triggerNetworkEvent(`v.data`, null, vehicle.id, `v.engineDamage`);
 	});
 });
 
@@ -498,6 +522,7 @@ addNetworkHandler(`sb.v.enablegps`, function (client, vehicleIds) {
 		}
 
 		vehicle.setData(`v.enableGPS`, true, true);
+		triggerNetworkEvent(`v.data`, null, vehicle.id, `v.enableGPS`);
 		setTimeout(function () {
 			if (vehicle.id != -1 && vehicle.getData(`v.enableGPS`) != null) {
 				vehicle.removeData(`v.enableGPS`);
@@ -516,6 +541,7 @@ addNetworkHandler(`sb.v.opentrunk`, function (client, vehicleIds) {
 		}
 
 		vehicle.setData(`v.trunk`, true, true);
+		triggerNetworkEvent(`v.data`, null, vehicle.id, `v.trunk`);
 	});
 });
 
@@ -531,6 +557,7 @@ addNetworkHandler(`sb.v.scale`, function (client, vehicleIds, scale) {
 
 		if (scale != 0) {
 			vehicle.setData(`v.scale`, new Vec3(scale, scale, scale), true);
+			triggerNetworkEvent(`v.data`, null, vehicle.id, `v.scale`);
 		} else if (vehicle.getData(`v.scale`) != null) {
 			vehicle.removeData(`v.scale`);
 		}
@@ -547,6 +574,7 @@ addNetworkHandler(`sb.v.drivingstyle`, function (client, vehicleIds, drivingStyl
 		}
 
 		vehicle.setData(`v.drivingStyle`, drivingStyle, true);
+		triggerNetworkEvent(`v.data`, null, vehicle.id, `v.drivingStyle`);
 		setTimeout(function () {
 			if (vehicle.id != -1 && vehicle.getData(`v.drivingStyle`) != null) {
 				vehicle.removeData(`v.drivingStyle`);
@@ -565,6 +593,7 @@ addNetworkHandler(`sb.v.livery`, function (client, vehicleIds, livery) {
 		}
 
 		vehicle.setData(`v.livery`, livery, true);
+		triggerNetworkEvent(`v.data`, null, vehicle.id, `v.livery`);
 	});
 });
 
@@ -581,6 +610,7 @@ addNetworkHandler(`sb.v.dirtlevel`, function (client, vehicleIds, dirtLevel) {
 			vehicle.dirt = dirtLevel;
 		}
 		vehicle.setData(`v.dirtLevel`, dirtLevel, true);
+		triggerNetworkEvent(`v.data`, null, vehicle.id, `v.dirtLevel`);
 	});
 });
 
@@ -594,6 +624,7 @@ addNetworkHandler(`sb.v.hazardlights`, function (client, vehicleIds, hazardLight
 		}
 
 		vehicle.setData(`v.hazardLights`, hazardLightState, true);
+		triggerNetworkEvent(`v.data`, null, vehicle.id, `v.hazardLights`);
 	});
 });
 
@@ -607,6 +638,7 @@ addNetworkHandler(`sb.v.indicatorlights`, function (client, vehicleIds, indicato
 		}
 
 		vehicle.setData(`v.indicatorLights`, indicatorLightState, true);
+		triggerNetworkEvent(`v.data`, null, vehicle.id, `v.indicatorLights`);
 	});
 });
 
@@ -620,6 +652,7 @@ addNetworkHandler(`sb.v.driveto`, function (client, vehicleIds, x, y, z) {
 		}
 
 		vehicle.setData(`v.driveTo`, [x, y, z], true);
+		triggerNetworkEvent(`v.data`, null, vehicle.id, `v.driveTo`);
 		setTimeout(function () {
 			if (vehicle.id != -1 && vehicle.getData(`v.driveTo`) != null) {
 				vehicle.removeData(`v.driveTo`);
@@ -639,6 +672,7 @@ addNetworkHandler(`sb.v.position`, function (client, vehicleIds, x, y, z) {
 
 		// Only the syncer applies it (in v-fixes)
 		vehicle.setData(`v.position`, new Vec3(x, y, z), true);
+		triggerNetworkEvent(`v.data`, null, vehicle.id, `v.position`);
 		setTimeout(function () {
 			if (vehicle.id != -1 && vehicle.getData(`v.position`) != null) {
 				vehicle.removeData(`v.position`);
@@ -657,6 +691,7 @@ addNetworkHandler(`sb.v.heading`, function (client, vehicleIds, heading) {
 		}
 
 		vehicle.setData(`v.heading`, heading, true);
+		triggerNetworkEvent(`v.data`, null, vehicle.id, `v.heading`);
 		setTimeout(function () {
 			if (vehicle.id != -1 && vehicle.getData(`v.heading`) != null) {
 				vehicle.removeData(`v.heading`);
@@ -675,6 +710,7 @@ addNetworkHandler(`sb.v.wander`, function (client, vehicleIds) {
 		}
 
 		vehicle.setData(`v.carWander`, true, true);
+		triggerNetworkEvent(`v.data`, null, vehicle.id, `v.carWander`);
 		setTimeout(function () {
 			if (vehicle.id != -1 && vehicle.getData(`v.carWander`) != null) {
 				vehicle.removeData(`v.carWander`);
@@ -696,6 +732,7 @@ addNetworkHandler(`sb.v.indicatorLeft`, function (client, vehicleIds, state) {
 			vehicle.indicatorLeft = state;
 		}
 		vehicle.setData(`v.indicatorLeft`, state, true);
+		triggerNetworkEvent(`v.data`, null, vehicle.id, `v.indicatorLeft`);
 	});
 });
 
@@ -712,6 +749,7 @@ addNetworkHandler(`sb.v.indicatorRight`, function (client, vehicleIds, state) {
 			vehicle.indicatorRight = state;
 		}
 		vehicle.setData(`v.indicatorRight`, state, true);
+		triggerNetworkEvent(`v.data`, null, vehicle.id, `v.indicatorRight`);
 	});
 });
 
@@ -729,6 +767,7 @@ addNetworkHandler(`sb.v.beacons`, function (client, vehicleIds, value) {
 			vehicle.beacon = value;
 		} else {
 			vehicle.setData(`v.beacons`, value, true);
+			triggerNetworkEvent(`v.data`, null, vehicle.id, `v.beacons`);
 		}
 	});
 });
@@ -745,6 +784,7 @@ addNetworkHandler(`sb.v.beaconLeft`, function (client, vehicleIds, value) {
 		}
 
 		vehicle.setData(`v.beaconLeft`, value, true);
+		triggerNetworkEvent(`v.data`, null, vehicle.id, `v.beaconLeft`);
 	});
 });
 
@@ -758,6 +798,7 @@ addNetworkHandler(`sb.v.beaconRight`, function (client, vehicleIds, value) {
 		}
 
 		vehicle.setData(`v.beaconRight`, value, true);
+		triggerNetworkEvent(`v.data`, null, vehicle.id, `v.beaconRight`);
 	});
 });
 
@@ -771,6 +812,7 @@ addNetworkHandler(`sb.v.indicatorsEnabled`, function (client, vehicleIds, value)
 		}
 
 		vehicle.setData(`v.indicatorsEnabled`, value, true);
+		triggerNetworkEvent(`v.data`, null, vehicle.id, `v.indicatorsEnabled`);
 	});
 });
 
@@ -784,6 +826,7 @@ addNetworkHandler(`sb.v.autoIndicators`, function (client, vehicleIds, value) {
 		}
 
 		vehicle.setData(`v.autoIndicators`, value, true);
+		triggerNetworkEvent(`v.data`, null, vehicle.id, `v.autoIndicators`);
 	});
 });
 
@@ -797,6 +840,7 @@ addNetworkHandler(`sb.v.brakeLights`, function (client, vehicleIds, value) {
 		}
 
 		vehicle.setData(`v.brakeLights`, value, true);
+		triggerNetworkEvent(`v.data`, null, vehicle.id, `v.brakeLights`);
 	});
 });
 
@@ -810,6 +854,7 @@ addNetworkHandler(`sb.v.autoBrakeLights`, function (client, vehicleIds, value) {
 		}
 
 		vehicle.setData(`v.autoBrakeLights`, value, true);
+		triggerNetworkEvent(`v.data`, null, vehicle.id, `v.autoBrakeLights`);
 	});
 });
 
@@ -823,6 +868,7 @@ addNetworkHandler(`sb.v.reverseLights`, function (client, vehicleIds, value) {
 		}
 
 		vehicle.setData(`v.reverseLights`, value, true);
+		triggerNetworkEvent(`v.data`, null, vehicle.id, `v.reverseLights`);
 	});
 });
 
@@ -836,6 +882,7 @@ addNetworkHandler(`sb.v.autoReverseLights`, function (client, vehicleIds, value)
 		}
 
 		vehicle.setData(`v.autoReverseLights`, value, true);
+		triggerNetworkEvent(`v.data`, null, vehicle.id, `v.autoReverseLights`);
 	});
 });
 
@@ -849,6 +896,7 @@ addNetworkHandler(`sb.v.projectors`, function (client, vehicleIds, value) {
 		}
 
 		vehicle.setData(`v.projectors`, value, true);
+		triggerNetworkEvent(`v.data`, null, vehicle.id, `v.projectors`);
 	});
 });
 
@@ -862,6 +910,7 @@ addNetworkHandler(`sb.v.headlights`, function (client, vehicleIds, value) {
 		}
 
 		vehicle.setData(`v.headlights`, value, true);
+		triggerNetworkEvent(`v.data`, null, vehicle.id, `v.headlights`);
 	});
 });
 
@@ -875,6 +924,7 @@ addNetworkHandler(`sb.v.roof`, function (client, vehicleIds, value) {
 		}
 
 		vehicle.setData(`v.roof`, value, true);
+		triggerNetworkEvent(`v.data`, null, vehicle.id, `v.roof`);
 	});
 });
 
@@ -888,6 +938,7 @@ addNetworkHandler(`sb.v.handlingMass`, function (client, vehicleIds, value) {
 		}
 
 		vehicle.setData(`v.handlingMass`, value, true);
+		triggerNetworkEvent(`v.data`, null, vehicle.id, `v.handlingMass`);
 	});
 });
 
@@ -901,6 +952,7 @@ addNetworkHandler(`sb.v.handlingEnginePower`, function (client, vehicleIds, valu
 		}
 
 		vehicle.setData(`v.handlingEnginePower`, value, true);
+		triggerNetworkEvent(`v.data`, null, vehicle.id, `v.handlingEnginePower`);
 	});
 });
 
@@ -914,6 +966,7 @@ addNetworkHandler(`sb.v.handlingEngineTorque`, function (client, vehicleIds, val
 		}
 
 		vehicle.setData(`v.handlingEngineTorque`, value, true);
+		triggerNetworkEvent(`v.data`, null, vehicle.id, `v.handlingEngineTorque`);
 	});
 });
 
@@ -927,6 +980,7 @@ addNetworkHandler(`sb.v.handlingGearCount`, function (client, vehicleIds, value)
 		}
 
 		vehicle.setData(`v.handlingGearCount`, value, true);
+		triggerNetworkEvent(`v.data`, null, vehicle.id, `v.handlingGearCount`);
 	});
 });
 
@@ -940,6 +994,7 @@ addNetworkHandler(`sb.v.handlingBrakeEfficiency`, function (client, vehicleIds, 
 		}
 
 		vehicle.setData(`v.handlingBrakeEfficiency`, value, true);
+		triggerNetworkEvent(`v.data`, null, vehicle.id, `v.handlingBrakeEfficiency`);
 	});
 });
 
@@ -953,6 +1008,7 @@ addNetworkHandler(`sb.v.handlingHandbrakeEfficiency`, function (client, vehicleI
 		}
 
 		vehicle.setData(`v.handlingHandbrakeEfficiency`, value, true);
+		triggerNetworkEvent(`v.data`, null, vehicle.id, `v.handlingHandbrakeEfficiency`);
 	});
 });
 
@@ -966,6 +1022,7 @@ addNetworkHandler(`sb.v.handlingFuelTankCapacity`, function (client, vehicleIds,
 		}
 
 		vehicle.setData(`v.handlingFuelTankCapacity`, value, true);
+		triggerNetworkEvent(`v.data`, null, vehicle.id, `v.handlingFuelTankCapacity`);
 	});
 });
 
@@ -979,6 +1036,7 @@ addNetworkHandler(`sb.v.handlingFuelConsumption`, function (client, vehicleIds, 
 		}
 
 		vehicle.setData(`v.handlingFuelConsumption`, value, true);
+		triggerNetworkEvent(`v.data`, null, vehicle.id, `v.handlingFuelConsumption`);
 	});
 });
 
@@ -993,6 +1051,7 @@ addNetworkHandler(`sb.v.engineRPM`, function (client, vehicleIds, value) {
 		}
 
 		vehicle.setData(`v.engineRPM`, value, true);
+		triggerNetworkEvent(`v.data`, null, vehicle.id, `v.engineRPM`);
 		setTimeout(function () {
 			if (vehicle.id != -1 && vehicle.getData(`v.engineRPM`) != null) {
 				vehicle.removeData(`v.engineRPM`);
@@ -1011,6 +1070,7 @@ addNetworkHandler(`sb.v.alpha`, function (client, vehicleIds, value) {
 		}
 
 		vehicle.setData(`v.alpha`, value, true);
+		triggerNetworkEvent(`v.data`, null, vehicle.id, `v.alpha`);
 	});
 });
 
@@ -1025,6 +1085,7 @@ addNetworkHandler(`sb.v.odometer`, function (client, vehicleIds, value) {
 		}
 
 		vehicle.setData(`v.odometer`, value, true);
+		triggerNetworkEvent(`v.data`, null, vehicle.id, `v.odometer`);
 		setTimeout(function () {
 			if (vehicle.id != -1 && vehicle.getData(`v.odometer`) != null) {
 				vehicle.removeData(`v.odometer`);
@@ -1046,6 +1107,7 @@ addNetworkHandler(`sb.v.fuel`, function (client, vehicleIds, value) {
 			vehicle.fuel = value;
 		}
 		vehicle.setData(`v.fuel`, value, true);
+		triggerNetworkEvent(`v.data`, null, vehicle.id, `v.fuel`);
 	});
 });
 
@@ -1062,6 +1124,7 @@ addNetworkHandler(`sb.v.speedLimit`, function (client, vehicleIds, value) {
 			vehicle.speedLimit = value;
 		}
 		vehicle.setData(`v.speedLimit`, value, true);
+		triggerNetworkEvent(`v.data`, null, vehicle.id, `v.speedLimit`);
 	});
 });
 
@@ -1080,6 +1143,7 @@ addNetworkHandler(`sb.v.gear`, function (client, vehicleIds, value) {
 		}
 
 		vehicle.setData(`v.gear`, value, true);
+		triggerNetworkEvent(`v.data`, null, vehicle.id, `v.gear`);
 		setTimeout(function () {
 			if (vehicle.id != -1 && vehicle.getData(`v.gear`) != null) {
 				vehicle.removeData(`v.gear`);
@@ -1103,6 +1167,7 @@ addNetworkHandler(`sb.v.wheelAngle`, function (client, vehicleIds, value) {
 		}
 
 		vehicle.setData(`v.wheelAngle`, value, true);
+		triggerNetworkEvent(`v.data`, null, vehicle.id, `v.wheelAngle`);
 		setTimeout(function () {
 			if (vehicle.id != -1 && vehicle.getData(`v.wheelAngle`) != null) {
 				vehicle.removeData(`v.wheelAngle`);
@@ -1124,6 +1189,7 @@ addNetworkHandler(`sb.v.hood`, function (client, vehicleIds, value) {
 			vehicle.hood = value;
 		}
 		vehicle.setData(`v.hood`, value, true);
+		triggerNetworkEvent(`v.data`, null, vehicle.id, `v.hood`);
 	});
 });
 
@@ -1140,6 +1206,7 @@ addNetworkHandler(`sb.v.trunk`, function (client, vehicleIds, value) {
 			vehicle.trunk = value;
 		}
 		vehicle.setData(`v.trunk`, value, true);
+		triggerNetworkEvent(`v.data`, null, vehicle.id, `v.trunk`);
 	});
 });
 
@@ -1156,6 +1223,7 @@ addNetworkHandler(`sb.v.wipers`, function (client, vehicleIds, value) {
 			vehicle.wipers = value;
 		}
 		vehicle.setData(`v.wipers`, value, true);
+		triggerNetworkEvent(`v.data`, null, vehicle.id, `v.wipers`);
 	});
 });
 
@@ -1169,6 +1237,7 @@ addNetworkHandler(`sb.v.engineDamage`, function (client, vehicleIds, value) {
 		}
 
 		vehicle.setData(`v.engineDamage`, value, true);
+		triggerNetworkEvent(`v.data`, null, vehicle.id, `v.engineDamage`);
 	});
 });
 
@@ -1185,6 +1254,7 @@ addNetworkHandler(`sb.v.tuning`, function (client, vehicleIds, value) {
 			vehicle.tuning = value;
 		}
 		vehicle.setData(`v.tuning`, value, true);
+		triggerNetworkEvent(`v.data`, null, vehicle.id, `v.tuning`);
 	});
 });
 
@@ -1201,6 +1271,7 @@ addNetworkHandler(`sb.v.plate`, function (client, vehicleIds, value) {
 			vehicle.plate = value;
 		}
 		vehicle.setData(`v.plate`, value, true);
+		triggerNetworkEvent(`v.data`, null, vehicle.id, `v.plate`);
 	});
 });
 
@@ -1214,6 +1285,7 @@ addNetworkHandler(`sb.v.removeTire`, function (client, vehicleIds, args) {
 		}
 
 		vehicle.setData(`v.removeTire`, args[0], true);
+		triggerNetworkEvent(`v.data`, null, vehicle.id, `v.removeTire`);
 		setTimeout(function () {
 			if (vehicle.id != -1 && vehicle.getData(`v.removeTire`) != null) {
 				vehicle.removeData(`v.removeTire`);
@@ -1232,6 +1304,7 @@ addNetworkHandler(`sb.v.removeComponent`, function (client, vehicleIds, args) {
 		}
 
 		vehicle.setData(`v.removeComponent`, args[0], true);
+		triggerNetworkEvent(`v.data`, null, vehicle.id, `v.removeComponent`);
 		setTimeout(function () {
 			if (vehicle.id != -1 && vehicle.getData(`v.removeComponent`) != null) {
 				vehicle.removeData(`v.removeComponent`);
@@ -1250,6 +1323,7 @@ addNetworkHandler(`sb.v.setSoundEnabled`, function (client, vehicleIds, args) {
 		}
 
 		vehicle.setData(`v.soundEnabled`, args[0], true);
+		triggerNetworkEvent(`v.data`, null, vehicle.id, `v.soundEnabled`);
 	});
 });
 
@@ -1263,6 +1337,7 @@ addNetworkHandler(`sb.v.setActState`, function (client, vehicleIds, args) {
 		}
 
 		vehicle.setData(`v.actState`, args[0], true);
+		triggerNetworkEvent(`v.data`, null, vehicle.id, `v.actState`);
 		setTimeout(function () {
 			if (vehicle.id != -1 && vehicle.getData(`v.actState`) != null) {
 				vehicle.removeData(`v.actState`);
@@ -1281,6 +1356,7 @@ addNetworkHandler(`sb.v.playGearShiftSound`, function (client, vehicleIds, args)
 		}
 
 		vehicle.setData(`v.gearShiftSound`, true, true);
+		triggerNetworkEvent(`v.data`, null, vehicle.id, `v.gearShiftSound`);
 		setTimeout(function () {
 			if (vehicle.id != -1 && vehicle.getData(`v.gearShiftSound`) != null) {
 				vehicle.removeData(`v.gearShiftSound`);
@@ -1299,6 +1375,7 @@ addNetworkHandler(`sb.v.setCustomEngineValues`, function (client, vehicleIds, ar
 		}
 
 		vehicle.setData(`v.customEngineValues`, [args[0], args[1], args[2]], true);
+		triggerNetworkEvent(`v.data`, null, vehicle.id, `v.customEngineValues`);
 	});
 });
 
@@ -1312,6 +1389,7 @@ addNetworkHandler(`sb.v.setWindowOpen`, function (client, vehicleIds, args) {
 		}
 
 		vehicle.setData(`v.windowOpen`, [args[0], args[1]], true);
+		triggerNetworkEvent(`v.data`, null, vehicle.id, `v.windowOpen`);
 		setTimeout(function () {
 			if (vehicle.id != -1 && vehicle.getData(`v.windowOpen`) != null) {
 				vehicle.removeData(`v.windowOpen`);
@@ -1330,6 +1408,7 @@ addNetworkHandler(`sb.v.setTransparency`, function (client, vehicleIds, args) {
 		}
 
 		vehicle.setData(`v.transparency`, args[0], true);
+		triggerNetworkEvent(`v.data`, null, vehicle.id, `v.transparency`);
 	});
 });
 
@@ -1343,6 +1422,7 @@ addNetworkHandler(`sb.v.setHandbrake`, function (client, vehicleIds, args) {
 		}
 
 		vehicle.setData(`v.handbrake`, args[0], true);
+		triggerNetworkEvent(`v.data`, null, vehicle.id, `v.handbrake`);
 	});
 });
 
@@ -1360,6 +1440,7 @@ addNetworkHandler(`sb.v.setColours`, function (client, vehicleIds, args) {
 			vehicle.setColours(args[0], args[1]);
 		}
 		vehicle.setData(`v.colour.rgb`, [args[0], args[1]], true);
+		triggerNetworkEvent(`v.data`, null, vehicle.id, `v.colour.rgb`);
 	});
 });
 
@@ -1373,5 +1454,6 @@ addNetworkHandler(`sb.v.headlightScale`, function (client, vehicleIds, x, y, z) 
 		}
 
 		vehicle.setData(`v.headlightScale`, new Vec3(x, y, z), true);
+		triggerNetworkEvent(`v.data`, null, vehicle.id, `v.headlightScale`);
 	});
 });

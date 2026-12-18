@@ -1,10 +1,14 @@
 // ----------------------------------------------------------------------------
 
-addEventHandler("OnProcess", function (event, deltaTime) {
-	getElementsByType(ELEMENT_PED).filter(ped => !ped.isType(ELEMENT_PLAYER)).forEach((civilian) => {
-		updateCivilianMovement(civilian);
-	});
-});
+if (customCiviliansEnabled[game.game]) {
+	setInterval(function () {
+		getElementsByType(ELEMENT_PED).forEach((civilian) => {
+			if (!civilian.isType(ELEMENT_PLAYER)) {
+				updateCivilianMovement(civilian);
+			}
+		});
+	}, civilianUpdateInterval);
+}
 
 // ----------------------------------------------------------------------------
 
@@ -70,7 +74,7 @@ function updateCivilianMovement(civilian) {
 		if (civilian.getData("sb.c.facing") != null) {
 			let facingPlayer = getElementFromId(civilian.getData("sb.c.facing"));
 			if (facingPlayer != null) {
-				civilian.heading = getHeadingFromPosToPos(facingPlayer.position, facingPlayer.position);
+				civilian.heading = getHeadingFromPosToPos(civilian.position, facingPlayer.position);
 			} else {
 				console.error(`[${thisResource.name}] Ped ${civilian.id}'s entity facing data is set, but the entity doesn't exist. Removing data.`);
 				triggerNetworkEvent("sb.c.stopfacing", civilian);
