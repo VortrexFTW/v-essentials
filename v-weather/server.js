@@ -274,7 +274,7 @@ bindEventHandler("OnResourceStart", thisResource, function (event, resource) {
 
 // ===========================================================================
 
-async function updateWeather() {
+function updateWeather() {
 	if (scriptConfig.useRealWorldWeather !== true) {
 		let gtaWeatherData = weather[server.game].find(w => w.name.toLowerCase().includes(scriptConfig.weatherOnStartup.toLowerCase()));
 		if (typeof gtaWeatherData == "undefined") {
@@ -285,34 +285,33 @@ async function updateWeather() {
 		return;
 	}
 
-	new Promise(resolve => {
-		let url = `https://api.weatherapi.com/v1/current.json?key=${scriptConfig.weatherAPIKey}&q=${scriptConfig.weatherLocation}&=${scriptConfig.extraParams}`;
-		httpGet(
-			url,
-			"",
-			function (data) {
-				data = String.fromCharCode.apply(null, new Uint8Array(data));
-				data = JSON.parse(data);
-				resolve(data);
-			},
-			function (data) {
+	// No promise: the server never runs promise callbacks (.then), so the weather is handled right in httpGet's callback
+	let url = `https://api.weatherapi.com/v1/current.json?key=${scriptConfig.weatherAPIKey}&q=${scriptConfig.weatherLocation}&=${scriptConfig.extraParams}`;
+	httpGet(
+		url,
+		"",
+		function (data) {
+			data = String.fromCharCode.apply(null, new Uint8Array(data));
+			data = JSON.parse(data);
+
+			if (typeof data.current == "undefined") {
+				console.error(`[${thisResource.name}] Current weather data is undefined. Resource stopping ...`);
+				thisResource.stop();
+				return;
 			}
-		);
-	}).then(data => {
-		if (typeof data.current == "undefined") {
-			console.error(`[${thisResource.name}] Current weather data is undefined. Resource stopping ...`);
-			thisResource.stop();
-		}
 
-		let gtaWeatherData = weather[server.game].find(w => w.weatherAPICodes.includes(data.current.condition.code));
-		if (typeof gtaWeatherData == "undefined") {
-			console.error(`[${thisResource.name}] No GTA weather data found for API code: ${data.current.condition.code}. Weather not updated (existing in-game weather will remain).`);
-			return false;
-		}
+			let gtaWeatherData = weather[server.game].find(w => w.weatherAPICodes.includes(data.current.condition.code));
+			if (typeof gtaWeatherData == "undefined") {
+				console.error(`[${thisResource.name}] No GTA weather data found for API code: ${data.current.condition.code}. Weather not updated (existing in-game weather will remain).`);
+				return false;
+			}
 
-		console.log(`[${thisResource.name}] Updating in-game weather to: ${gtaWeatherData.name} (${gtaWeatherData.weatherId})`);
-		forceWeather(gtaWeatherData);
-	});
+			console.log(`[${thisResource.name}] Updating in-game weather to: ${gtaWeatherData.name} (${gtaWeatherData.weatherId})`);
+			forceWeather(gtaWeatherData);
+		},
+		function (data) {
+		}
+	);
 }
 
 // ===========================================================================

@@ -33,8 +33,8 @@ const V_GAME_MAFIA_ONE_DE = 13;
 let headLookSendInterval = 2000; // GTA SA and Mafia 2: milliseconds between look updates sent to the server
 let lookDistance = 20.0; // How far in front of the camera the look position is
 
-// Mafia 1: heads only turn while the ped is in a vehicle and the player is in first person (crp-firstperson)
-let mafiaOneFirstPersonResourceName = "crp-firstperson";
+// Mafia 1: heads only turn while the ped is in a vehicle and the player is in first person (v-firstperson)
+let mafiaOneFirstPersonResourceName = "v-firstperson";
 let mafiaOneSendInterval = 250; // Milliseconds between look updates sent to the server
 let mafiaOneHeadYawLimit = 75.0; // Degrees the head can turn from the vehicle's front
 let mafiaOneHeadPitchLimit = 40.0;
@@ -85,9 +85,10 @@ bindEventHandler("OnResourceStop", thisResource, function (event, resource) {
 
 // ----------------------------------------------------------------------------
 
-addEventHandler("OnProcess", function (event, deltaTime) {
-	if (game.game == V_GAME_MAFIA_ONE) {
-		// The local look comes from crp-firstperson, only while it's on and the player is in a vehicle
+// Only Mafia 1 turns heads every frame. The other games get their look position in sendHeadLook, when it's used
+if (game.game == V_GAME_MAFIA_ONE) {
+	addEventHandler("OnProcess", function (event, deltaTime) {
+		// The local look comes from v-firstperson, only while it's on and the player is in a vehicle
 		lookAtPos = null;
 		if (localPlayer != null && localPlayer.vehicle != null && mafiaOneFirstPersonResource != null && mafiaOneFirstPersonResource.isStarted && mafiaOneFirstPersonResource.isReady) {
 			if (mafiaOneFirstPersonResource.exports.isEnabled()) {
@@ -151,21 +152,8 @@ addEventHandler("OnProcess", function (event, deltaTime) {
 
 			ped.setHeadLook(look.yaw * mafiaOneHeadYawSign, look.pitch * mafiaOneHeadPitchSign);
 		}
-	} else if (localPlayer != null && game.game == V_GAME_MAFIA_TWO) {
-		// Only MafiaC clients built from the m2 branch have these
-		if (typeof game.getCameraPosition != "function" || typeof game.getCameraDirection != "function") {
-			return;
-		}
-
-		// Mafia 2 has no screen to world, but the camera's own direction is the same thing
-		let cameraPosition = game.getCameraPosition();
-		let cameraDirection = game.getCameraDirection();
-		lookAtPos = new Vec3(cameraPosition.x + (cameraDirection.x * lookDistance), cameraPosition.y + (cameraDirection.y * lookDistance), cameraPosition.z + (cameraDirection.z * lookDistance));
-	} else if (localPlayer != null) {
-		centerCameraPos = getWorldFromScreenPosition(new Vec3(game.width / 2, game.height / 2, 0));
-		lookAtPos = getWorldFromScreenPosition(new Vec3(game.width / 2, game.height / 2, centerCameraPos.distance(localPlayer.position) + lookDistance));
-	}
-});
+	});
+}
 
 // ----------------------------------------------------------------------------
 
@@ -208,7 +196,7 @@ function sendHeadLook() {
 	}
 
 	if (game.game == V_GAME_MAFIA_ONE) {
-		// Picks up crp-firstperson when it starts (or restarts) after this resource
+		// Picks up v-firstperson when it starts (or restarts) after this resource
 		if (mafiaOneFirstPersonResource == null || !mafiaOneFirstPersonResource.isStarted) {
 			mafiaOneFirstPersonResource = findResourceByName(mafiaOneFirstPersonResourceName);
 		}
@@ -222,6 +210,21 @@ function sendHeadLook() {
 			mafiaOneLookSent = false;
 		}
 		return;
+	}
+
+	if (game.game == V_GAME_MAFIA_TWO) {
+		// Only MafiaC clients built from the m2 branch have these
+		if (typeof game.getCameraPosition != "function" || typeof game.getCameraDirection != "function") {
+			return;
+		}
+
+		// Mafia 2 has no screen to world, but the camera's own direction is the same thing
+		let cameraPosition = game.getCameraPosition();
+		let cameraDirection = game.getCameraDirection();
+		lookAtPos = new Vec3(cameraPosition.x + (cameraDirection.x * lookDistance), cameraPosition.y + (cameraDirection.y * lookDistance), cameraPosition.z + (cameraDirection.z * lookDistance));
+	} else {
+		centerCameraPos = getWorldFromScreenPosition(new Vec3(game.width / 2, game.height / 2, 0));
+		lookAtPos = getWorldFromScreenPosition(new Vec3(game.width / 2, game.height / 2, centerCameraPos.distance(localPlayer.position) + lookDistance));
 	}
 
 	if (lookAtPos == null) {

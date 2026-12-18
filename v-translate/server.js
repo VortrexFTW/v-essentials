@@ -277,7 +277,7 @@ function getLanguageIdFromParams(params) {
 
 // ----------------------------------------------------------------------------
 
-addCommandHandler("lang", async function (command, params, client) {
+addCommandHandler("lang", function (command, params, client) {
 	if (!params) {
 		messageClient(`/${command} <language name>`, client, syntaxMessageColour);
 		return false;
@@ -293,7 +293,7 @@ addCommandHandler("lang", async function (command, params, client) {
 	setPlayerLanguage(client.name, languageId);
 
 	let outputString = `Your language has been set to ${translationLanguages[languageId][0]}`;
-	translateMessage(outputString, getLanguageIdFromParams("EN"), languageId).then(translatedMessage => {
+	translateMessage(outputString, getLanguageIdFromParams("EN"), languageId, translatedMessage => {
 		messageClient(translatedMessage, client, COLOUR_YELLOW);
 	});
 });
@@ -328,34 +328,35 @@ function setPlayerLanguage(name, languageId) {
 
 // ----------------------------------------------------------------------------
 
-async function translateMessage(messageText, translateFrom = defaultLanguageId, translateTo = defaultLanguageId) {
+// Calls callback(translatedText) when done. No promise: the server never runs promise callbacks (.then), so they'd never fire
+function translateMessage(messageText, translateFrom = defaultLanguageId, translateTo = defaultLanguageId, callback) {
 	if (translateFrom == translateTo) {
-		return messageText;
+		callback(messageText);
+		return;
 	}
 
-	return new Promise(resolve => {
-		for (let i in cachedTranslations[translateFrom][translateTo]) {
-			if (cachedTranslations[translateFrom][translateTo][0] == messageText) {
-				console.log(`[${thisResource.name}]: Using existing translation for ${translationLanguages[translateFrom][0]} to ${translationLanguages[translateTo][0]} - (${messageText}), (${cachedTranslations[translateFrom][translateTo][1]})`);
-				resolve(cachedTranslations[translateFrom][translateTo][1]);
-			}
+	for (let i in cachedTranslations[translateFrom][translateTo]) {
+		if (cachedTranslations[translateFrom][translateTo][0] == messageText) {
+			console.log(`[${thisResource.name}]: Using existing translation for ${translationLanguages[translateFrom][0]} to ${translationLanguages[translateTo][0]} - (${messageText}), (${cachedTranslations[translateFrom][translateTo][1]})`);
+			callback(cachedTranslations[translateFrom][translateTo][1]);
+			return;
 		}
+	}
 
-		let thisTranslationURL = translateURL.format(encodeURI(messageText), translationLanguages[translateFrom][1], translationLanguages[translateTo][1], scriptConfig.emailAddress);
-		httpGet(
-			thisTranslationURL,
-			"",
-			function (data) {
-				data = ab2str(data);
-				//tdata = data.substr(0, data.lastIndexOf("}")+1);
-				let translationData = JSON.parse(data);
-				cachedTranslations[translateFrom][translateTo].push([messageText, translationData.responseData.translatedText]);
-				resolve(translationData.responseData.translatedText);
-			},
-			function (data) {
-			}
-		);
-	});
+	let thisTranslationURL = translateURL.format(encodeURI(messageText), translationLanguages[translateFrom][1], translationLanguages[translateTo][1], scriptConfig.emailAddress);
+	httpGet(
+		thisTranslationURL,
+		"",
+		function (data) {
+			data = ab2str(data);
+			//tdata = data.substr(0, data.lastIndexOf("}")+1);
+			let translationData = JSON.parse(data);
+			cachedTranslations[translateFrom][translateTo].push([messageText, translationData.responseData.translatedText]);
+			callback(translationData.responseData.translatedText);
+		},
+		function (data) {
+		}
+	);
 }
 
 // ----------------------------------------------------------------------------
@@ -370,10 +371,10 @@ String.prototype.format = function () {
 
 // ----------------------------------------------------------------------------
 
-async function runTranslatorTest() {
+function runTranslatorTest() {
 	let translateTo = getLanguageIdFromParams("spanish");
 	//console.log(translateTo);
-	translateMessage("Hello", defaultLanguageId, translateTo).then((result) => {
+	translateMessage("Hello", defaultLanguageId, translateTo, (result) => {
 		console.log(`[${thisResource.name}]: Testing translator (EN/ES): Hello / ${result}`);
 	});
 }

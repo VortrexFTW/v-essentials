@@ -120,9 +120,8 @@ function drawNametag(screenPos, health, armour, text, ping, alpha, distance, col
 
 // ----------------------------------------------------------------------------
 
-function updateNametags(element) {
+function updateNametags(element, playerPos) {
 	if (localPlayer != null) {
-		let playerPos = (game.game == V_GAME_MAFIA_ONE) ? localPlayer.neckPosition : localPlayer.position;
 		let elementPos = (game.game == V_GAME_MAFIA_ONE && typeof element.neckPosition != "undefined") ? element.neckPosition : element.position;
 		//let client = getClientFromPlayer(element);
 
@@ -132,7 +131,19 @@ function updateNametags(element) {
 			elementPos.y += 0.4;
 		}
 
+		// Too far away to have a nametag, so skip the rest
+		let distance = getDistance(playerPos, elementPos);
+		if (distance >= nametagDistance) {
+			return;
+		}
+
 		let screenPos = getScreenFromWorldPosition(elementPos);
+
+		// Mafia 1 gives 0, 0 for anything behind the camera
+		if (game.game == V_GAME_MAFIA_ONE && screenPos.x == 0 && screenPos.y == 0) {
+			return;
+		}
+
 		if (screenPos.z >= 0.0 || game.game == V_GAME_MAFIA_ONE) {
 			let health = element.health / 100.0;
 			if (health > 1.0) {
@@ -147,27 +158,21 @@ function updateNametags(element) {
 				}
 			}
 
-			if (game.game == V_GAME_GTA_III && skin == 109) {
+			if (game.game == V_GAME_GTA_III && element.skin == 109) {
 				// Mickey Hamfists is ridiculously tall. Raise the nametag for him a bit
 				screenPos.y -= 20;
 			} else {
 				screenPos.y -= 5;
 			}
 
-			let distance = getDistance(playerPos, elementPos);
-			if (distance < nametagDistance) {
-				if (element.type == ELEMENT_PLAYER) {
-					let afk = false;
-					if (element.getData("v.afk") > 0) {
-						afk = true;
-					}
-
-					let colour = COLOUR_WHITE;
-					if (element.getData("v.colour")) {
-						colour = element.getData("v.colour");
-					}
-					drawNametag(screenPos, health, armour, element.name, 0, 1.0 - distance / nametagDistance, distance, colour, afk);
+			if (element.type == ELEMENT_PLAYER) {
+				let afk = false;
+				if (element.getData("v.afk") > 0) {
+					afk = true;
 				}
+
+				let colour = element.getData("v.colour") || COLOUR_WHITE;
+				drawNametag(screenPos, health, armour, element.name, 0, 1.0 - distance / nametagDistance, distance, colour, afk);
 			}
 		}
 	}
@@ -195,10 +200,19 @@ addNetworkHandler("armour", function (client, ped, armour) {
 // ----------------------------------------------------------------------------
 
 addEventHandler("OnDrawnHUD", function (event) {
+	if (localPlayer == null || nametagFont == null) {
+		return;
+	}
+
 	let peds = getElementsByType(ELEMENT_PLAYER);
+	if (peds.length < 2) {
+		return;
+	}
+
+	let playerPos = (game.game == V_GAME_MAFIA_ONE) ? localPlayer.neckPosition : localPlayer.position;
 	for (let i in peds) {
 		if (peds[i] != localPlayer) {
-			updateNametags(peds[i]);
+			updateNametags(peds[i], playerPos);
 		}
 	}
 });

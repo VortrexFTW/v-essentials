@@ -316,11 +316,12 @@ bindEventHandler("OnResourceStop", thisResource, function (event, resource) {
 
 // ===========================================================================
 
-addEventHandler("OnDrawHUD", function (event) {
-	if (game.game <= V_GAME_GTA_SA) {
+// The custom world graphics are only for GTA III and Vice City
+if (game.game <= V_GAME_GTA_VC) {
+	addEventHandler("OnDrawHUD", function (event) {
 		renderCustomWorldGraphics();
-	}
-});
+	});
+}
 
 // ===========================================================================
 
@@ -616,13 +617,14 @@ function renderCustomWorldGraphics() {
 	}
 
 	for (let i in worldGraphicsRenderings) {
-		if (getCustomImage(worldGraphicsRenderings[i].imageName) != false) {
+		let image = getCustomImage(worldGraphicsRenderings[i].imageName);
+		if (image != false) {
 			game.rwRenderStateSet(rwRENDERSTATEFOGENABLE, 1);
 			game.rwRenderStateSet(rwRENDERSTATEZWRITEENABLE, 1);
 			game.rwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, 1);
 			game.rwRenderStateSet(rwRENDERSTATESRCBLEND, rwBLENDSRCALPHA);
 			game.rwRenderStateSet(rwRENDERSTATEDESTBLEND, rwBLENDINVSRCALPHA);
-			game.rwRenderStateSet(rwRENDERSTATETEXTURERASTER, getCustomImage(worldGraphicsRenderings[i].imageName));
+			game.rwRenderStateSet(rwRENDERSTATETEXTURERASTER, image);
 			game.rwRenderStateSet(rwRENDERSTATETEXTUREFILTER, rwFILTERLINEAR);
 			game.rwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, 1);
 			game.rwRenderStateSet(rwRENDERSTATETEXTUREADDRESS, rwTEXTUREADDRESSCLAMP);

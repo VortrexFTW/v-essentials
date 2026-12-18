@@ -27,6 +27,8 @@ bindEventHandler("OnResourceStart", thisResource, function (event, resource) {
 
 // ----------------------------------------------------------------------------
 
+let entryPointCheckInterval = 50; // ms between checks for being at an entry point. Some have a range of only 0.5, so keep it short
+
 let currentEntryPoint = 0
 let entryPoints = [
 	false,
@@ -69,7 +71,7 @@ let entryPoints = [
 
 // ----------------------------------------------------------------------------
 
-addEventHandler("OnProcess", function (deltaTime) {
+setInterval(function () {
 	if (game.game != V_GAME_GTA_VC) {
 		return false;
 	}
@@ -78,10 +80,12 @@ addEventHandler("OnProcess", function (deltaTime) {
 		return false;
 	}
 
+	let playerPosition = localPlayer.position;
+
 	if (currentEntryPoint >= 0) {
-		if (localPlayer.position.distance(entryPoints[game.game][currentEntryPoint][1]) >= entryPoints[game.game][currentEntryPoint][2] + 2) {
+		if (playerPosition.distance(entryPoints[game.game][currentEntryPoint][1]) >= entryPoints[game.game][currentEntryPoint][2] + 2) {
 			if (entryPoints[game.game][currentEntryPoint][5] != false) {
-				if (localPlayer.position.distance(entryPoints[game.game][currentEntryPoint][5]) >= entryPoints[game.game][currentEntryPoint][2] + 2) {
+				if (playerPosition.distance(entryPoints[game.game][currentEntryPoint][5]) >= entryPoints[game.game][currentEntryPoint][2] + 2) {
 					currentEntryPoint = -1;
 				}
 			} else {
@@ -90,9 +94,14 @@ addEventHandler("OnProcess", function (deltaTime) {
 		}
 	}
 
+	// Still at an entry point, so no other one can be used yet
+	if (currentEntryPoint != -1) {
+		return false;
+	}
+
 	for (let i in entryPoints[game.game]) {
 		if (currentEntryPoint == -1) {
-			if (localPlayer.position.distance(entryPoints[game.game][i][1]) <= entryPoints[game.game][i][2]) {
+			if (playerPosition.distance(entryPoints[game.game][i][1]) <= entryPoints[game.game][i][2]) {
 				// See if there's a second position (to teleport to)
 				if (entryPoints[game.game][i][5] == false) {
 					// No second position, just fade and set interior
@@ -121,7 +130,7 @@ addEventHandler("OnProcess", function (deltaTime) {
 				// See if a second position is available
 				if (entryPoints[game.game][i][5] != false) {
 					// Yes, so check if in range
-					if (localPlayer.position.distance(entryPoints[game.game][i][5]) <= entryPoints[game.game][i][2]) {
+					if (playerPosition.distance(entryPoints[game.game][i][5]) <= entryPoints[game.game][i][2]) {
 						game.setPlayerControl(false);
 						localPlayer.invincible = true;
 						game.fadeCamera(false, 0.5, toColour(0, 0, 0, 255));
@@ -132,7 +141,7 @@ addEventHandler("OnProcess", function (deltaTime) {
 			}
 		}
 	}
-});
+}, entryPointCheckInterval);
 
 // ----------------------------------------------------------------------------
 

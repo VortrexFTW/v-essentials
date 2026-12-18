@@ -22,6 +22,9 @@ let titleFont = null;
 let subTitleFont = null;
 let listFont = null;
 let updateGTAIVInfo = null;
+let updateGTAIVInfoInterval = 2500; // ms between checks for a changed episode or gamemode (GTA IV only). Only sent when it changed
+let lastGTAIVEpisode = null;
+let lastGTAIVGamemode = null;
 
 let listWidth = game.width / 3;
 
@@ -36,23 +39,18 @@ bindEventHandler("OnResourceReady", thisResource, function (event, resource) {
 	subTitleFont = lucasFont.createDefaultFont(12.0, "Roboto", "Light");
 	listFont = lucasFont.createDefaultFont(12.0, "Roboto", "Light");
 
-	if (typeof gta != "undefined") {
+	// Only GTA IV shows the episode and gamemode on the scoreboard
+	if (game.game == V_GAME_GTA_IV) {
 		if (updateGTAIVInfo == null) {
 			updateGTAIVInfo = setInterval(function () {
-				triggerNetworkEvent("v.ivinfo.", game.ivEpisode, game.ivGamemode);
-			}, 2500);
-		}
-	}
-});
+				if (!isConnected || (game.ivEpisode === lastGTAIVEpisode && game.ivGamemode === lastGTAIVGamemode)) {
+					return;
+				}
 
-// ----------------------------------------------------------------------------
-
-bindEventHandler("OnResourceStart", thisResource, function (event, resource) {
-	if (typeof gta != "undefined") {
-		if (updateGTAIVInfo == null) {
-			updateGTAIVInfo = setInterval(function () {
-				triggerNetworkEvent("v.ivinfo.", game.ivEpisode, game.ivGamemode);
-			}, 2500);
+				lastGTAIVEpisode = game.ivEpisode;
+				lastGTAIVGamemode = game.ivGamemode;
+				triggerNetworkEvent("v.ivinfo.", lastGTAIVEpisode, lastGTAIVGamemode);
+			}, updateGTAIVInfoInterval);
 		}
 	}
 });
@@ -63,16 +61,14 @@ addEventHandler("OnDrawnHUD", function (event) {
 	if ((isKeyDown(SDLK_TAB) && game.game < V_GAME_MAFIA_ONE) || (isKeyDown(SDLK_F5) && game.game >= V_GAME_MAFIA_ONE)) {
 		if (listFont != null && titleFont != null) {
 			let playersText = `PLAYERS`;
-			let scoreboardStart = (game.height / 2) - (Math.floor(getClients().length / 2) * 20);
-			titleFont.measure(playersText, listWidth, 0.0, 1.0, 10, false, false);
+			let clients = getClients();
+			let scoreboardStart = (game.height / 2) - (Math.floor(clients.length / 2) * 20);
 			titleFont.render(playersText, [game.width / 2, scoreboardStart - 85], 0, 0.5, 0.0, titleFont.size, COLOUR_WHITE, false, false, false, true);
 
-			let playerCountText = `${getClients().length} connected`;
-			subTitleFont.measure(playerCountText, listWidth, 0.0, 1.0, 10, false, false);
+			let playerCountText = `${clients.length} connected`;
 			subTitleFont.render(playerCountText, [game.width / 2, scoreboardStart - 55], 0, 0.5, 0.0, subTitleFont.size, COLOUR_WHITE, false, false, false, true);
 
 			let text = "";
-			let size = null;
 
 			let listColumns = ["ID", "Name", "Ping"];
 			if (typeof gta != "undefined") {
@@ -90,11 +86,9 @@ addEventHandler("OnDrawnHUD", function (event) {
 
 			for (let i in listColumns) {
 				let columnLeft = Math.round(listLeft + (columnWidth * i));
-				size = listFont.measure(listColumns[i], columnWidth, 0.5, 1.0, 10, false, false);
 				listFont.render(listColumns[i], [columnLeft, scoreboardStart - 30], columnWidth, 0.5, 1.0, listFont.size, COLOUR_WHITE, false, false, false, true);
 			}
 
-			let clients = getClients();
 			for (let i in clients) {
 				let colour = COLOUR_WHITE;
 				if (clients[i].getData("v.colour") != null) {
@@ -117,12 +111,10 @@ addEventHandler("OnDrawnHUD", function (event) {
 
 				for (let j in listColumnData) {
 					let columnLeft = Math.round(listLeft + (columnWidth * j));
-					listFont.measure(listColumnData[j], columnWidth, 0.5, 1.0, 10, false, false);
 					listFont.render(listColumnData[j], [columnLeft, scoreboardStart + (i * 20)], columnWidth, 0.5, 1.0, listFont.size, colour, false, false, false, true);
 				}
 
 				if (clients[i].getData("v.afk") == true) {
-					listFont.measure("PAUSED", columnWidth, 0.5, 1.0, 10, false, false);
 					listFont.render("PAUSED", [listLeft + listWidth + 50, scoreboardStart + (i * 20)], columnWidth, 0.5, 1.0, listFont.size, colour, false, false, false, true);
 				}
 			}

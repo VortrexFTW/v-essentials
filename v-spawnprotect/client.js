@@ -41,6 +41,8 @@ let gameIdentifiers = [
 
 // ----------------------------------------------------------------------------
 
+let spawnProtectionCheckInterval = 100; // Milliseconds between checks for being in a spawn protection area
+
 let spawnProtectionMessageEnabled = true;
 let spawnProtectionMessageFont = null;
 let spawnProtectionMessageText = `SPAWN PROTECTION ENABLED`;
@@ -75,16 +77,23 @@ addNetworkHandler(configNetworkEventName, (configText) => {
 // ----------------------------------------------------------------------------
 
 let spawnProtected = null;
+let inSpawnProtectionArea = false; // Updated every spawnProtectionCheckInterval
 
 addEventHandler("OnDrawnHUD", function (event, deltaTime) {
-    let state = isPlayerInSpawnProtectionArea();
-    if (state) {
+    if (inSpawnProtectionArea) {
         if (scriptConfig.showSpawnProtectionMessage == true) {
             if (spawnProtectionMessageFont != null) {
                 spawnProtectionMessageFont.render(spawnProtectionMessageText, [0, game.height - 30], game.width, 0.5, 0.0, spawnProtectionMessageFont.size, spawnProtectionMessageColour, true, true, false, true);
             }
         }
     }
+});
+
+// ----------------------------------------------------------------------------
+
+setInterval(function () {
+    let state = isPlayerInSpawnProtectionArea();
+    inSpawnProtectionArea = state;
 
     if (localPlayer == null || spawnProtected === state) {
         return;
@@ -99,7 +108,7 @@ addEventHandler("OnDrawnHUD", function (event, deltaTime) {
     }
 
     spawnProtected = state;
-});
+}, spawnProtectionCheckInterval);
 
 // ----------------------------------------------------------------------------
 
@@ -108,6 +117,11 @@ function isPlayerInSpawnProtectionArea() {
         return false;
     }
 
+    if (localPlayer == null) {
+        return false;
+    }
+
+    let playerPosition = localPlayer.position;
     for (let i in scriptConfig.spawnProtectionAreas) {
         if (doesGameMatch(scriptConfig.spawnProtectionAreas[i][0], game.game)) {
             let areaPosition = scriptConfig.spawnProtectionAreas[i][1];
@@ -115,7 +129,7 @@ function isPlayerInSpawnProtectionArea() {
                 areaPosition = new Vec3(areaPosition[0], areaPosition[1], areaPosition[2]);
             }
 
-            if (localPlayer != null && localPlayer.position.distance(areaPosition) <= scriptConfig.spawnProtectionAreas[i][2]) {
+            if (playerPosition.distance(areaPosition) <= scriptConfig.spawnProtectionAreas[i][2]) {
                 if (game.game == V_GAME_GTA_IV) {
                     if (scriptConfig.spawnProtectionAreas[i][3] == game.ivGamemode) {
                         return true;

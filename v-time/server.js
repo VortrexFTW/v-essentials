@@ -10,6 +10,13 @@ let defaultUseRealTime = true;
 let defaultTimeZone = "America/New_York";
 let defaultLocale = "en-US";
 
+// Real time
+let realTimeUpdateInterval = 1000; // Milliseconds between setting the game's time to the real time
+let realTimeOffsetUpdateInterval = 60000; // Milliseconds between working out the time zone's offset again. It only changes with daylight saving
+
+let realTimeOffset = 0; // Milliseconds between the server's local time and the time zone's
+let lastRealTimeOffsetUpdate = 0;
+
 // The time Mafia 2 clients should have, since its clock is only on the client
 let currentHour = 12;
 let currentMinute = 0;
@@ -84,7 +91,7 @@ bindEventHandler("OnResourceStart", thisResource, (event, resource) => {
 
     if (scriptConfig.useRealTime == true) {
         updateRealTime();
-        setInterval(updateRealTime, 1000);
+        setInterval(updateRealTime, realTimeUpdateInterval);
     } else {
         setTime(Number(scriptConfig.startHour), Number(scriptConfig.startMinute));
     }
@@ -93,11 +100,19 @@ bindEventHandler("OnResourceStart", thisResource, (event, resource) => {
 // ----------------------------------------------------------------------------
 
 function updateRealTime() {
-    let date = new Date();
-    date = new Date(date.toLocaleString(scriptConfig.locale, {
-        timeZone: scriptConfig.timeZone
-    }));
+    // Converting to another time zone is slow, so only the offset is worked out, and not every time
+    let now = Date.now();
+    if (now - lastRealTimeOffsetUpdate >= realTimeOffsetUpdateInterval) {
+        let zoneDate = new Date(new Date(now).toLocaleString(scriptConfig.locale, {
+            timeZone: scriptConfig.timeZone
+        }));
 
+        // The converted time has no milliseconds, so round to the minute
+        realTimeOffset = Math.round((zoneDate.getTime() - now) / 60000) * 60000;
+        lastRealTimeOffsetUpdate = now;
+    }
+
+    let date = new Date(now + realTimeOffset);
     setTime(date.getHours(), date.getMinutes());
 }
 

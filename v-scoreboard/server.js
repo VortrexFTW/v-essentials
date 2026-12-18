@@ -2,15 +2,23 @@
 
 // ----------------------------------------------------------------------------
 
+let pingUpdateInterval = 3000; // ms between ping updates
+
+// ----------------------------------------------------------------------------
+
 bindEventHandler("OnResourceStart", thisResource, function(event, resource) {
-	setInterval(updatePlayerScoreboardPing, 3000);
+	setInterval(updatePlayerScoreboardPing, pingUpdateInterval);
 });
 
 // ----------------------------------------------------------------------------
 
 function updatePlayerScoreboardPing() {
 	getClients().forEach((client) => {
-		client.setData("v.ping", client.ping, true);
+		// Synced data goes to every client, so only send it when it changed
+		let ping = client.ping;
+		if(client.getData("v.ping") !== ping) {
+			client.setData("v.ping", ping, true);
+		}
 	});
 }
 

@@ -137,26 +137,9 @@ function SetPlaceableMatrix(pPlaceable, mat) {
 
 const UpdateCamera = game.updateCamera;
 
-let GetTickCount;
-{
-	let FrameCount = 0;
-
-	setInterval(() => {
-		++FrameCount;
-	}, 0);
-
-	let GTAFrameCount = 0;
-
-	addEventHandler("OnProcess", (event, deltaTime) => {
-		++GTAFrameCount;
-	});
-
-	GetTickCount = function (bGTA, bFrames) {
-		if (bFrames)
-			return bGTA ? GTAFrameCount : FrameCount;
-		else
-			return bGTA ? game.tickCount : sdl.ticks;
-	}
+// The frame counts this could also return weren't used by anything, so they aren't kept (that took a handler and a timer every frame)
+function GetTickCount(bGTA) {
+	return bGTA ? game.tickCount : sdl.ticks;
 }
 
 function easingSinusoidalInOut(t, b, c, d)//TODO: Move this to MathUtil.js
@@ -319,7 +302,7 @@ function getCameraPositionInfo(matrix) {
 
 function startCameraEase() {
 	easeCamera = true;
-	easeStartTicks = GetTickCount(true, false);
+	easeStartTicks = GetTickCount(true);
 	easeDuration = 1000;
 	let matrix = GetPlaceableMatrix(GetCamera());
 	[easeStartPosX, easeStartPosY, easeStartPosZ, easeStartLookX, easeStartLookY, easeStartLookZ, easeStartUpX, easeStartUpY, easeStartUpZ] = getCameraPositionInfo(matrix);
@@ -328,7 +311,7 @@ function startCameraEase() {
 function applyCameraEase(matrix) {
 	if (!easeCamera)
 		return matrix;
-	let ease = (GetTickCount(true, false) - easeStartTicks) / easeDuration;
+	let ease = (GetTickCount(true) - easeStartTicks) / easeDuration;
 	if (ease < 1) {
 		ease = easingSinusoidalInOut(ease, 0, 1, 1);
 		let [newPosX, newPosY, newPosZ, newLookX, newLookY, newLookZ, newUpX, newUpY, newUpZ] = getCameraPositionInfo(matrix);
@@ -347,7 +330,7 @@ function applyCameraEase(matrix) {
 }
 
 function isCameraEasing() {
-	return easeCamera && GetTickCount(true, false) < (easeStartTicks + easeDuration);
+	return easeCamera && GetTickCount(true) < (easeStartTicks + easeDuration);
 }
 
 let oldCameraTarget = null;
@@ -406,9 +389,6 @@ function resetCameraRotation() {
 let DeltaTime = 0;
 addEventHandler("OnProcess", (event, deltaTime) => {
 	DeltaTime = deltaTime;
-	if (!localPlayer) {
-		return false;
-	}
 });
 
 let IdleTime = 0;//2019 Lucas was here!

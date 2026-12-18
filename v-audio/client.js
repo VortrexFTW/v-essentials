@@ -22,6 +22,11 @@ const V_GAME_MAFIA_ONE_DE = 13;
 // so they can play on the same element without replacing each other
 const audioChannels = ["v.audio", "v.audio.fx"];
 
+const audioScanInterval = 250; // ms between searches for elements with audio, so a sound can start this much later
+const audioUpdateInterval = 50; // ms between volume updates for the elements that have audio
+
+let audioElements = []; // Elements with audio data or a playing sound, updated every audioScanInterval
+
 let audioVolume = 0.5;
 let startTime = 0;
 let extraContentResources = [];
@@ -112,17 +117,45 @@ addEventHandler("OnElementStreamOut", function (event, element) {
 
 addEventHandler("OnElementDestroy", function (event, element) {
 	audioChannels.forEach(channel => stopElementAudio(element, channel));
+
+	if (audioElements.length > 0) {
+		audioElements = audioElements.filter(audioElement => audioElement != element);
+	}
 });
 
 // ===========================================================================
 
-addEventHandler("OnEntityProcess", function (event, entity) {
+setInterval(function () {
 	if (startTime == 0) {
-		return false;
+		return;
 	}
 
-	audioChannels.forEach(channel => updateAudioSounds(entity, channel));
-});
+	// An element whose audio data was removed stays in the list until its sound is stopped
+	audioElements = getElementsByType(ELEMENT_ENTITY).filter(element => audioChannels.some(channel => element.getData(channel) != null || element.getData(`${channel}.url`) != null));
+}, audioScanInterval);
+
+// ===========================================================================
+
+setInterval(function () {
+	if (startTime == 0) {
+		return;
+	}
+
+	audioElements.forEach(element => {
+		// Not available on every game
+		if (element.isSpawned === false) {
+			return;
+		}
+
+		audioChannels.forEach(channel => {
+			try {
+				updateAudioSounds(element, channel);
+			} catch (error) {
+				// Position isn't available while the element isn't spawned
+			}
+		});
+	});
+}, audioUpdateInterval);
 
 // ===========================================================================
 

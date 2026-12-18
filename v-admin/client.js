@@ -25,13 +25,13 @@ bindEventHandler("onResourceReady", thisResource, function (event, resource) {
 
 // ----------------------------------------------------------------------------
 
-addEventHandler("OnProcess", function (event, deltaTime) {
-    if (typeof gta != "undefined") {
+if (typeof gta != "undefined") {
+    addEventHandler("OnProcess", function (event, deltaTime) {
         blockedScripts.forEach((blockedScript) => {
             game.terminateScript(blockedScript);
         });
-    }
-});
+    });
+}
 
 // ----------------------------------------------------------------------------
 
