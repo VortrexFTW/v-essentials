@@ -1,3 +1,6 @@
 # Local resource configs (may contain private server settings). Created on first start, with defaults filled in by each resource
 */config.json
 */config.corrupted.json
+
+# Translator settings
+v-translate/translate.ini
