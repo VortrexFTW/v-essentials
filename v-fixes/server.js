@@ -2,6 +2,10 @@
 
 // ===========================================================================
 
+let vehicleSpeedLimitOff = 1000.0; // v.speedLimit for no limit (keep the same as client.js)
+
+// ===========================================================================
+
 addEvent("OnPedEnteredSphereEx", 2);
 addEvent("OnPedExitedSphereEx", 2);
 addEvent("OnPedEnteredVehicleEx", 3); // Called when ped finishes entering vehicle
@@ -24,6 +28,32 @@ addEvent("OnVehicleHealthChanged", 2); // Called when vehicle health changes
 addEvent("OnVehicleRoofChanged", 2); // Called when a vehicle's roof is put up or down (Mafia 1)
 addEvent("OnVehicleDamageChanged", 2); // Called when a vehicle's damage changes, with the new damage as base64 (Mafia 1)
 addEvent("OnPlayerMapLoaded", 2); // Called when a map is loaded, used for Mafia 1
+
+// ===========================================================================
+
+// Clients aren't told when the server changes element data (until the next MafiaC update), so every setData for a key that
+// v-fixes applies is followed by a "v.data" network event with the element ID and key. The client reads the value from the
+// element data, which was sent first. Other resources have to do the same, or it's only applied on the next stream in:
+//	element.setData("v.engine", true, true);
+//	triggerNetworkEvent("v.data", null, element.id, "v.engine");
+// Also needed after removeData for v.invincible, v.wander, v.tow and v.carry, since having no value means something there.
+
+// ===========================================================================
+
+// The vehicle's syncer says cruise control (v.speedLimit, Mafia 1) ended, from braking, crashing or the driver getting out
+addNetworkHandler("OnVehicleCruiseControlCancelled", function (client, vehicleId) {
+	let vehicle = getElementFromId(vehicleId);
+	if (vehicle == null || vehicle.type != ELEMENT_VEHICLE) {
+		return;
+	}
+
+	if (vehicle.syncer != client) {
+		return;
+	}
+
+	vehicle.setData("v.speedLimit", vehicleSpeedLimitOff, true);
+	triggerNetworkEvent("v.data", null, vehicle.id, "v.speedLimit");
+});
 
 // ===========================================================================
 
@@ -52,6 +82,7 @@ addNetworkHandler("OnPedEnteredVehicleEx", function (client, pedId, vehicleId, s
 	// MafiaC drops a carried object when the ped gets in a car
 	if (ped.getData("v.carry") != null) {
 		ped.removeData("v.carry");
+		triggerNetworkEvent("v.data", null, ped.id, "v.carry");
 	}
 	triggerEvent("OnPedEnteredVehicleEx", ped, ped, vehicle, seat);
 
@@ -203,6 +234,7 @@ addNetworkHandler("OnPedDeathEx", function (client, pedId) {
 	// MafiaC drops a carried object on death, so don't put it back when the ped streams in or respawns
 	if (ped.getData("v.carry") != null) {
 		ped.removeData("v.carry");
+		triggerNetworkEvent("v.data", null, ped.id, "v.carry");
 	}
 
 	triggerEvent("OnPedDeathEx", ped, ped);
@@ -283,6 +315,7 @@ addNetworkHandler("OnVehicleHealthChanged", function (client, vehicleId, oldHeal
 	}
 
 	vehicle.setData("v.health", newHealth, true);
+	triggerNetworkEvent("v.data", null, vehicle.id, "v.health");
 	triggerEvent("OnVehicleHealthChanged", vehicle, vehicle, oldHealth, newHealth);
 });
 
@@ -315,6 +348,7 @@ addNetworkHandler("OnVehicleSirenChanged", function (client, vehicleId, state) {
 	}
 
 	vehicle.setData("v.siren", state, true);
+	triggerNetworkEvent("v.data", null, vehicle.id, "v.siren");
 	triggerEvent("OnVehicleSirenChanged", vehicle, vehicle, state);
 });
 
@@ -331,6 +365,7 @@ addNetworkHandler("OnVehicleLockChanged", function (client, vehicleId, state) {
 	}
 
 	vehicle.setData("v.locked", state, true);
+	triggerNetworkEvent("v.data", null, vehicle.id, "v.locked");
 	triggerEvent("OnVehicleLockChanged", vehicle, vehicle, state);
 });
 
@@ -347,6 +382,7 @@ addNetworkHandler("OnVehicleTaxiLightChanged", function (client, vehicleId, stat
 	}
 
 	vehicle.setData("v.taxiLight", state, true);
+	triggerNetworkEvent("v.data", null, vehicle.id, "v.taxiLight");
 	triggerEvent("OnVehicleTaxiLightChanged", vehicle, vehicle, state);
 });
 
@@ -363,6 +399,7 @@ addNetworkHandler("OnVehicleHazardLightsChanged", function (client, vehicleId, s
 	}
 
 	vehicle.setData("v.hazardLights", state, true);
+	triggerNetworkEvent("v.data", null, vehicle.id, "v.hazardLights");
 	triggerEvent("OnVehicleHazardLightsChanged", vehicle, vehicle, state);
 });
 
@@ -379,6 +416,7 @@ addNetworkHandler("OnVehicleInteriorLightChanged", function (client, vehicleId, 
 	}
 
 	vehicle.setData("v.interiorLight", state, true);
+	triggerNetworkEvent("v.data", null, vehicle.id, "v.interiorLight");
 	triggerEvent("OnVehicleInteriorLightChanged", vehicle, vehicle, state);
 });
 
@@ -399,6 +437,7 @@ addNetworkHandler("OnVehicleRoofChanged", function (client, vehicleId, state) {
 	}
 
 	vehicle.setData("v.roof", state, true);
+	triggerNetworkEvent("v.data", null, vehicle.id, "v.roof");
 	triggerEvent("OnVehicleRoofChanged", vehicle, vehicle, state);
 });
 
@@ -423,6 +462,8 @@ addNetworkHandler("OnVehicleDamageChanged", function (client, vehicleId, damage)
 		return false;
 	}
 
+	// This is the damage the car already has, so it's only stored for stream in. Applying it live could undo newer damage
+	// on the syncer's side, so there's no v.data event for it.
 	vehicle.setData("v.damage", damage, true);
 	triggerEvent("OnVehicleDamageChanged", vehicle, vehicle, damage);
 });

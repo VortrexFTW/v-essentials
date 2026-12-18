@@ -40,6 +40,11 @@ exportFunction("syncElementProperties", syncElementProperties);
 
 // ===========================================================================
 
+let sphereCheckInterval = 100; // ms between checks for entering/exiting spheres
+let waitUntilInterval = 50; // ms between condition checks in waitUntil
+
+let lastSphereCheck = 0;
+
 let vehicle = null;
 let vehicleSeat = 0;
 let sphere = null;
@@ -67,11 +72,17 @@ let vehicleDriveToSpeed = 20.0;
 // Vehicle scale (v.scale, a Vec3). The game resets a vehicle's matrix, so it's applied again every frame.
 let vehicleScaleEnabled = true;
 
+let appliedObjectScaleZ = {}; // Object ID -> how far v.scale has raised it
+
 // Mafia 1 speed limit/cruise control (v.speedLimit). The value is the forward speed to hold, in the same units as
-// vehicle.velocity. Besides vehicle.speedLimit, the syncer nudges vehicle.engineRPM toward the speed every frame and
-// changes vehicle.gear when the RPM gets too high or low. speedLimit, gear and engineRPM are all in MafiaC's vehicle
-// sync, so the other clients get them from the syncer.
+// vehicle.velocity. The syncer moves vehicle.velocity toward it every frame, and velocity is in MafiaC's vehicle sync, so
+// the other clients get it from the syncer. The engine can't do it: the game multiplies its force by the throttle, so
+// there is none with the gas let go, and it works the RPM out from the wheels again on every update.
 let vehicleCruiseControlEnabled = true;
+let vehicleCruiseControlMaxAcceleration = 4.0; // Most the speed is changed by, per second. Keep it weaker than the brakes, so braking still slows the car
+let vehicleCruiseControlCancelSpeedScale = 0.75; // Turns off when slower than this multiple of the target (braking, crashing). Doesn't start holding below it either
+let vehicleCruiseControlMaxFrameTime = 100; // ms. Longer frames count as this long, so lag doesn't give a big push
+let vehicleCruiseControlNudgeEngine = false; // Also change engineRPM and gear, with the settings below. This can't hold a speed by itself
 let vehicleSpeedLimitOff = 1000.0; // A v.speedLimit of this or more means no limit (MafiaC-Server's default for a new vehicle)
 let vehicleCruiseControlSpeedTolerance = 0.02; // Speed differences smaller than this fraction of the target are left alone
 let vehicleCruiseControlRPMGain = 0.5; // How much of the speed difference (as a fraction of the target) goes into the RPM each frame
@@ -82,13 +93,25 @@ let vehicleCruiseControlShiftDownRPMScale = 0.7; // Shift down when still too fa
 let vehicleCruiseControlShiftDelay = 1000; // ms between gear changes
 let vehicleCruiseControlNeedsDriver = true; // Only hold the speed with someone in the driver seat
 
-let vehicleCruiseControlState = {}; // Vehicle ID -> { startRPM, lastShift }
+// The vehicle type's engine RPMs (the game's tables/vehicles.bin values), set as element data by the gamemode. When a
+// vehicle has them, they replace the multiples of the starting RPM above. Without them, those multiples are used.
+let vehicleCruiseControlUseEngineRPMs = true;
+let vehicleCruiseControlIdleRPMKey = "v.idleRPM"; // Lowest RPM
+let vehicleCruiseControlPowerBandMinRPMKey = "v.powerBandMinRPM"; // Shift down when still too fast at or below this
+let vehicleCruiseControlPowerBandMaxRPMKey = "v.powerBandMaxRPM"; // Shift up when still too slow at or above this
+let vehicleCruiseControlRedLineMaxRPMKey = "v.redLineMaxRPM"; // Highest RPM
+
+let vehicleCruiseControlState = {}; // Vehicle ID -> { startRPM, lastShift, lastProcess, holding, cancelled }
 
 // Mafia 1 high beams (v.highBeams, a bool). The headlight projector scale is multiplied by this when they're on. The
-// model's own scale is read the first time, since it differs between models.
+// model's own scale is read when they're turned on, since it can differ between models. Checked in OnEntityProcess, since
+// the game resets the scale when it creates the car again.
+let vehicleHighBeamsEnabled = true;
+let vehicleHighBeamsKey = "v.highBeams";
+let vehicleHighBeamsScaleTolerance = 0.01; // How far the scale can be from the high beams one before it's set again
 let vehicleHighBeamsScale = new Vec3(1.5, 1.5, 2.0);
 
-let vehicleDefaultHeadlightScale = {}; // Vehicle ID -> the model's own headlight scale, as [x, y, z]
+let vehicleDefaultHeadlightScale = {}; // Vehicle ID -> the model's own headlight scale, as [x, y, z]. Only while high beams are on
 
 // ===========================================================================
 
@@ -217,7 +240,7 @@ addEventHandler("OnEntityProcess", function (event, entity) {
 					if (sniperMode == true) {
 						sniperMode = false;
 						triggerEvent("OnPedExitSniperMode", entity, entity);
-						triggerNetworkEvent("OnPedEnterSniperMode", entity.id);
+						triggerNetworkEvent("OnPedExitSniperMode", entity.id);
 					}
 				}
 			}
@@ -243,13 +266,11 @@ addEventHandler("OnEntityProcess", function (event, entity) {
 				}
 			}
 
-			if (typeof ELEMENT_MARKER != "undefined") {
-				getElementsByType(ELEMENT_MARKER).forEach(function (tempSphere) {
-					let position = entity.position;
-					if (entity.vehicle) {
-						position = entity.vehicle.position;
-					}
+			if (typeof ELEMENT_MARKER != "undefined" && Date.now() - lastSphereCheck >= sphereCheckInterval) {
+				lastSphereCheck = Date.now();
 
+				let position = (entity.vehicle) ? entity.vehicle.position : entity.position;
+				getElementsByType(ELEMENT_MARKER).forEach(function (tempSphere) {
 					if (tempSphere.position.distance(position) <= tempSphere.radius) {
 						if (sphere == null) {
 							triggerEvent("OnPedEnteredSphereEx", entity, entity, tempSphere);
@@ -285,6 +306,37 @@ addEventHandler("OnEntityProcess", function (event, entity) {
 			}
 		}
 
+		// Mafia 1 high beams, for every client and not just the syncer. The getter/setter throw when the car isn't spawned.
+		if (game.game == V_GAME_MAFIA_ONE && vehicleHighBeamsEnabled) {
+			let highBeams = (entity.getData(vehicleHighBeamsKey) == true);
+			let defaultScale = vehicleDefaultHeadlightScale[entity.id];
+			if (highBeams || typeof defaultScale != "undefined") {
+				try {
+					// Null when the model has no headlight projector
+					let scale = entity.headlightScale;
+					if (scale != null) {
+						if (highBeams) {
+							if (typeof defaultScale == "undefined") {
+								defaultScale = [scale.x, scale.y, scale.z];
+								vehicleDefaultHeadlightScale[entity.id] = defaultScale;
+							}
+
+							// The game resets the scale when it creates the car again, so compare with the real one
+							let highScale = new Vec3(defaultScale[0] * vehicleHighBeamsScale.x, defaultScale[1] * vehicleHighBeamsScale.y, defaultScale[2] * vehicleHighBeamsScale.z);
+							if (Math.abs(scale.x - highScale.x) > vehicleHighBeamsScaleTolerance || Math.abs(scale.y - highScale.y) > vehicleHighBeamsScaleTolerance || Math.abs(scale.z - highScale.z) > vehicleHighBeamsScaleTolerance) {
+								entity.headlightScale = highScale;
+							}
+						} else {
+							entity.headlightScale = new Vec3(defaultScale[0], defaultScale[1], defaultScale[2]);
+							delete vehicleDefaultHeadlightScale[entity.id];
+						}
+					}
+				} catch (error) {
+					// Not spawned yet
+				}
+			}
+		}
+
 		if (entity.isSyncer) {
 			if (game.game == V_GAME_MAFIA_ONE) {
 				reportVehicleStateChanges(entity);
@@ -298,7 +350,27 @@ addEventHandler("OnEntityProcess", function (event, entity) {
 						if (!vehicleCruiseControlNeedsDriver || entity.getOccupant(0) != null) {
 							let cruiseState = vehicleCruiseControlState[entity.id];
 							if (typeof cruiseState == "undefined") {
-								cruiseState = { startRPM: entity.engineRPM, lastShift: 0 };
+								cruiseState = { startRPM: entity.engineRPM, lastShift: 0, lastProcess: Date.now(), holding: false, cancelled: false };
+
+								// RPM range and shift points, from the vehicle type's RPMs when it has them all
+								cruiseState.minRPM = cruiseState.startRPM * vehicleCruiseControlMinRPMScale;
+								cruiseState.maxRPM = cruiseState.startRPM * vehicleCruiseControlMaxRPMScale;
+								cruiseState.shiftUpRPM = cruiseState.startRPM * vehicleCruiseControlShiftUpRPMScale;
+								cruiseState.shiftDownRPM = cruiseState.startRPM * vehicleCruiseControlShiftDownRPMScale;
+								if (vehicleCruiseControlUseEngineRPMs) {
+									let idleRPM = entity.getData(vehicleCruiseControlIdleRPMKey);
+									let powerBandMinRPM = entity.getData(vehicleCruiseControlPowerBandMinRPMKey);
+									let powerBandMaxRPM = entity.getData(vehicleCruiseControlPowerBandMaxRPMKey);
+									let redLineMaxRPM = entity.getData(vehicleCruiseControlRedLineMaxRPMKey);
+									if (idleRPM > 0 && powerBandMinRPM > idleRPM && powerBandMaxRPM > powerBandMinRPM && redLineMaxRPM > powerBandMaxRPM) {
+										cruiseState.startRPM = Math.max(cruiseState.startRPM, idleRPM);
+										cruiseState.minRPM = idleRPM;
+										cruiseState.maxRPM = redLineMaxRPM;
+										cruiseState.shiftUpRPM = powerBandMaxRPM;
+										cruiseState.shiftDownRPM = powerBandMinRPM;
+									}
+								}
+
 								vehicleCruiseControlState[entity.id] = cruiseState;
 							}
 
@@ -308,21 +380,44 @@ addEventHandler("OnEntityProcess", function (event, entity) {
 							let speed = (velocity.x * front.x) + (velocity.y * front.y) + (velocity.z * front.z);
 							let speedDifference = (speedLimit - speed) / speedLimit;
 
+							let frameTime = Math.min(Date.now() - cruiseState.lastProcess, vehicleCruiseControlMaxFrameTime) / 1000;
+							cruiseState.lastProcess = Date.now();
+
+							if (!cruiseState.cancelled) {
+								if (speed >= speedLimit * vehicleCruiseControlCancelSpeedScale && entity.engine) {
+									cruiseState.holding = true;
+									let maxChange = vehicleCruiseControlMaxAcceleration * frameTime;
+									let change = Math.min(Math.max(speedLimit - speed, -maxChange), maxChange);
+									entity.velocity = new Vec3(velocity.x + (front.x * change), velocity.y + (front.y * change), velocity.z + (front.z * change));
+								} else if (cruiseState.holding) {
+									// Braked, crashed or the engine went off. The server resets v.speedLimit
+									cruiseState.cancelled = true;
+									triggerNetworkEvent("OnVehicleCruiseControlCancelled", entity.id);
+								}
+							}
+
 							// Gear below 1 is neutral or reverse, and those are left to the driver
-							if (cruiseState.startRPM > 0 && entity.gear >= 1 && Math.abs(speedDifference) > vehicleCruiseControlSpeedTolerance) {
+							if (vehicleCruiseControlNudgeEngine && !cruiseState.cancelled && cruiseState.startRPM > 0 && entity.gear >= 1 && Math.abs(speedDifference) > vehicleCruiseControlSpeedTolerance) {
 								let rpm = entity.engineRPM * (1.0 + (speedDifference * vehicleCruiseControlRPMGain));
-								rpm = Math.min(Math.max(rpm, cruiseState.startRPM * vehicleCruiseControlMinRPMScale), cruiseState.startRPM * vehicleCruiseControlMaxRPMScale);
+								rpm = Math.min(Math.max(rpm, cruiseState.minRPM), cruiseState.maxRPM);
 								entity.engineRPM = rpm;
 
 								if (Date.now() - cruiseState.lastShift >= vehicleCruiseControlShiftDelay) {
-									if (speedDifference > 0 && rpm >= cruiseState.startRPM * vehicleCruiseControlShiftUpRPMScale && entity.gear < entity.handlingGearCount) {
+									if (speedDifference > 0 && rpm >= cruiseState.shiftUpRPM && entity.gear < entity.handlingGearCount) {
 										entity.gear = entity.gear + 1;
 										cruiseState.lastShift = Date.now();
-									} else if (speedDifference < 0 && rpm <= cruiseState.startRPM * vehicleCruiseControlShiftDownRPMScale && entity.gear > 1) {
+									} else if (speedDifference < 0 && rpm <= cruiseState.shiftDownRPM && entity.gear > 1) {
 										entity.gear = entity.gear - 1;
 										cruiseState.lastShift = Date.now();
 									}
 								}
+							}
+						} else {
+							// The driver got out, so it doesn't start again for the next one
+							let cruiseState = vehicleCruiseControlState[entity.id];
+							if (typeof cruiseState != "undefined" && !cruiseState.cancelled) {
+								cruiseState.cancelled = true;
+								triggerNetworkEvent("OnVehicleCruiseControlCancelled", entity.id);
 							}
 						}
 					} catch (error) {
@@ -330,6 +425,11 @@ addEventHandler("OnEntityProcess", function (event, entity) {
 					}
 				} else if (typeof vehicleCruiseControlState[entity.id] != "undefined") {
 					delete vehicleCruiseControlState[entity.id];
+					try {
+						entity.speedLimit = vehicleSpeedLimitOff;
+					} catch (error) {
+						// Not spawned yet
+					}
 				}
 			}
 
@@ -559,7 +659,6 @@ const syncedElementDataKeys = {
 		"v.damage",
 		"v.beacons",
 		"v.headlightScale",
-		"v.highBeams",
 		"v.indicatorLights",
 		"v.radioStation",
 		"v.beaconLeft",
@@ -1409,31 +1508,6 @@ function applyVehicleData(vehicle, key, value) {
 			}
 			break;
 
-		// Bool. Multiplies the model's own headlight scale by vehicleHighBeamsScale, or puts it back
-		case "v.highBeams":
-			if (game.game == V_GAME_MAFIA_ONE) {
-				try {
-					if (typeof vehicleDefaultHeadlightScale[vehicle.id] == "undefined") {
-						// Null when the model has no headlight projector
-						let scale = vehicle.headlightScale;
-						if (scale == null) {
-							break;
-						}
-						vehicleDefaultHeadlightScale[vehicle.id] = [scale.x, scale.y, scale.z];
-					}
-
-					let defaultScale = vehicleDefaultHeadlightScale[vehicle.id];
-					if (value == true) {
-						vehicle.headlightScale = new Vec3(defaultScale[0] * vehicleHighBeamsScale.x, defaultScale[1] * vehicleHighBeamsScale.y, defaultScale[2] * vehicleHighBeamsScale.z);
-					} else {
-						vehicle.headlightScale = new Vec3(defaultScale[0], defaultScale[1], defaultScale[2]);
-					}
-				} catch (error) {
-					console.warn(`[${thisResource.name}] Couldn't set high beams on vehicle ${vehicle.id}: ${error.message}`);
-				}
-			}
-			break;
-
 		// Properties with the same name as the key (without "v."), mostly Mafia. The setters can throw when the car
 		// isn't spawned, so they're guarded.
 		case "v.radioStation":
@@ -1674,6 +1748,7 @@ addEventHandler("OnElementStreamOut", function (event, element) {
 	if (element != null) {
 		delete reportedVehicleState[element.id];
 		delete appliedCarry[element.id];
+		delete appliedObjectScaleZ[element.id];
 		delete vehicleCruiseControlState[element.id];
 		delete vehicleDefaultHeadlightScale[element.id];
 	}
@@ -1693,7 +1768,9 @@ function applyObjectData(element, key, value) {
 				tempMatrix.setScale(new Vec3(value.x, value.y, value.z));
 				let tempPosition = element.position;
 				element.matrix = tempMatrix;
-				tempPosition.z += value.z;
+				// Only raise it by what changed, since the same scale can be applied more than once
+				tempPosition.z += value.z - (appliedObjectScaleZ[element.id] || 0.0);
+				appliedObjectScaleZ[element.id] = value.z;
 				element.position = tempPosition;
 			}
 			break;
@@ -1705,16 +1782,6 @@ function applyObjectData(element, key, value) {
 
 // ===========================================================================
 
-addEventHandler("OnElementSetData", function (event, element, key, value) {
-	if (element == null) {
-		return false;
-	}
-
-	applyElementData(element, key, value);
-});
-
-// ===========================================================================
-
 if (game.game == V_GAME_MAFIA_ONE) {
 	addEventHandler("OnMapLoaded", function (event, mapName) {
 		console.log(`[${thisResource.name}] OnMapLoaded: ${mapName}`);
@@ -1722,6 +1789,23 @@ if (game.game == V_GAME_MAFIA_ONE) {
 		triggerNetworkEvent("OnPlayerMapLoaded", mapName);
 	});
 }
+
+// ===========================================================================
+
+// The server changed or removed one of an element's data keys (see the top of server.js)
+addNetworkHandler("v.data", function (elementId, key) {
+	let element = getElementFromId(elementId);
+	if (element == null) {
+		return;
+	}
+
+	try {
+		applyElementData(element, key, element.getData(key));
+	} catch (error) {
+		// Usually not spawned yet, and it's applied when it streams in
+		console.warn(`[${thisResource.name}] Couldn't apply ${key} on element ${elementId}: ${error.message}`);
+	}
+});
 
 // ===========================================================================
 
@@ -1803,24 +1887,24 @@ addEventHandler("OnPedSpawn", function (event, ped) {
 		}
 	}
 
-	waitUntil(localPlayer != null).then(function () {
+	waitUntil(() => localPlayer != null, function () {
 		syncElementProperties(localPlayer);
 	});
 });
 
 // ===========================================================================
 
-async function waitUntil(condition) {
-	return new Promise((resolve) => {
-		let interval = setInterval(() => {
-			if (!(condition)) {
-				return;
-			}
+// Calls callback once condition() is true. No promise: the game never runs promise callbacks (.then), so they'd never fire
+function waitUntil(condition, callback) {
+	let interval = setInterval(() => {
+		// Condition must be a function so it's re-checked every tick (a plain value never changes)
+		if (!condition()) {
+			return;
+		}
 
-			clearInterval(interval);
-			resolve();
-		}, 1);
-	});
+		clearInterval(interval);
+		callback();
+	}, waitUntilInterval);
 }
 
 // ===========================================================================
