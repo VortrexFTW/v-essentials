@@ -11,6 +11,8 @@ Add your audio file(s) to a copy of the `v-extracontent` resource and run on you
 
 The sound name can also be an `http(s)://` URL to an MP3 or OGG stream. For one-shot sounds (announcements, radio dispatch), use the `v.audio.fx` data key instead with `loop` set to `false`, so it can play on top of whatever `v.audio` sound the element already has (e.g. a car's music radio). Changing the URL on an element restarts the sound, and removing the data stops it.
 
+On a vehicle, two more optional values can be added: `[String soundName, Float distance, Bool loop, Float outsideVolume = 1.0, Float outsideDistance = distance]`. Players who aren't in the vehicle hear it at `outsideVolume` (0.0 to 1.0) of the normal volume, within `outsideDistance`. Useful for muffling a car radio when its windows are up.
+
 ### Commands
 *This resource does not provide any commands*
 

@@ -17,7 +17,8 @@ const V_GAME_MAFIA_ONE_DE = 13;
 
 // ===========================================================================
 
-// Each channel is an element data key holding [String url, Float distance, Bool loop = true]
+// Each channel is an element data key holding [String url, Float distance, Bool loop = true, Float outsideVolume = 1.0, Float outsideDistance = distance]
+// outsideVolume and outsideDistance are only used on vehicles, for players who aren't in it (so music can be muffled with the windows up)
 // "v.audio" is for persistent sounds (radio stations), "v.audio.fx" for one-shots (dispatch, announcements)
 // so they can play on the same element without replacing each other
 const audioChannels = ["v.audio", "v.audio.fx"];
@@ -302,17 +303,46 @@ function updateAudioSounds(element, channel = "v.audio") {
 		return false;
 	}
 
-	if (audioData[1] <= 0) {
-		soundFile.volume = audioVolume / 100;
+	let maxDistance = audioData[1];
+	let volumeScale = 1.0;
+
+	// Optional muffling for players who aren't inside the element (a vehicle with its windows up)
+	if (isLocalPlayerOutsideAudioElement(element)) {
+		if (audioData.length > 3 && typeof audioData[3] == "number") {
+			volumeScale = audioData[3];
+		}
+
+		if (audioData.length > 4 && typeof audioData[4] == "number" && audioData[4] >= 0) {
+			maxDistance = audioData[4];
+		}
+	}
+
+	if (volumeScale <= 0) {
+		soundFile.volume = 0;
+	} else if (audioData[1] <= 0) {
+		// No distance, heard everywhere
+		soundFile.volume = (audioVolume / 100) * volumeScale;
+	} else if (maxDistance <= 0) {
+		soundFile.volume = 0;
 	} else {
 		let distance = element.position.distance(getLocalPlayerPosition());
-		if (distance <= audioData[1]) {
-			let distancePercent = (audioData[1] - distance) / audioData[1] * 100;
-			soundFile.volume = (audioVolume / 100) * distancePercent;
+		if (distance <= maxDistance) {
+			let distancePercent = (maxDistance - distance) / maxDistance * 100;
+			soundFile.volume = (audioVolume / 100) * distancePercent * volumeScale;
 		} else {
 			soundFile.volume = 0;
 		}
 	}
+}
+
+// ===========================================================================
+
+function isLocalPlayerOutsideAudioElement(element) {
+	if (!element.isType(ELEMENT_VEHICLE)) {
+		return false;
+	}
+
+	return (localPlayer == null || localPlayer.vehicle != element);
 }
 
 // ===========================================================================
