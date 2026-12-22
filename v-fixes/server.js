@@ -91,7 +91,7 @@ addNetworkHandler("OnPedEnteredVehicleEx", function (client, pedId, vehicleId, s
 
 // ===========================================================================
 
-addNetworkHandler("OnPedExitedVehicleEx", function (client, pedId) {
+addNetworkHandler("OnPedExitedVehicleEx", function (client, pedId, vehicleId, seat) {
 	let ped = getElementFromId(pedId);
 	if (ped == null) {
 		return;
@@ -102,9 +102,11 @@ addNetworkHandler("OnPedExitedVehicleEx", function (client, pedId) {
 	}
 
 	ped.removeData("v.seat");
-	triggerEvent("OnPedExitedVehicleEx", ped, ped);
+	// MafiaC clients don't say which vehicle it was
+	let vehicle = (vehicleId != null) ? getElementFromId(vehicleId) : null;
+	triggerEvent("OnPedExitedVehicleEx", ped, ped, vehicle, (seat != null) ? seat : null);
 
-	console.log(`[${thisResource.name}] Ped ${ped.id} exited vehicle`);
+	console.log(`[${thisResource.name}] Ped ${ped.id} exited vehicle ${(vehicle != null) ? vehicle.id : "(unknown)"}`);
 });
 
 // ===========================================================================
