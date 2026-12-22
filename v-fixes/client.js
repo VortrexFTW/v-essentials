@@ -20,7 +20,7 @@ const V_GAME_MAFIA_ONE_DE = 13;
 addEvent("OnPedEnteredSphereEx", 2);
 addEvent("OnPedExitedSphereEx", 2);
 addEvent("OnPedEnteredVehicleEx", 3); // Called when ped finishes entering vehicle (built-in onPedEnterVehicle is called when they start entering)
-addEvent("OnPedExitedVehicleEx", 2); // Called when ped finishes exiting vehicle (built-in onPedExitVehicle is called when they start exiting)
+addEvent("OnPedExitedVehicleEx", 3); // Called when ped finishes exiting vehicle (built-in onPedExitVehicle is called when they start exiting)
 addEvent("OnPedBusted", 1); // Called when police bust a player (immediately when invoked, will be too soon for when released from jail)
 addEvent("OnPedEnterSniperMode", 1); // Called when ped starts aiming in sniper scope
 addEvent("OnPedExitSniperMode", 1); // Called when ped stops aiming sniper scope, back to normal view
@@ -40,6 +40,7 @@ exportFunction("syncElementProperties", syncElementProperties);
 
 // ===========================================================================
 
+let logElementStreamIn = true; // Log every element that streams in, with its type and model
 let sphereCheckInterval = 100; // ms between checks for entering/exiting spheres
 let waitUntilInterval = 50; // ms between condition checks in waitUntil
 
@@ -73,6 +74,8 @@ let vehicleDriveToSpeed = 20.0;
 let vehicleScaleEnabled = true;
 
 let appliedObjectScaleZ = {}; // Object ID -> how far v.scale has raised it
+// v.objectPosition (a Vec3) moves an object to that position, plus how far v.scale raised it. Setting a server object's
+// position directly overwrites that raise, so scaled objects the server moves should use this instead
 
 // Mafia 1 speed limit/cruise control (v.speedLimit). The value is the forward speed to hold, in the same units as
 // vehicle.velocity. The syncer moves vehicle.velocity toward it every frame, and velocity is in MafiaC's vehicle sync, so
@@ -602,7 +605,15 @@ if (game.game == V_GAME_GTA_IV) {
 // ===========================================================================
 
 addEventHandler("OnElementStreamIn", function (event, element) {
-	console.log(`[${thisResource.name}] OnElementStreamIn for element ${element.id}`);
+	if (logElementStreamIn) {
+		// Dummies have no model
+		let model = "";
+		try {
+			model = element.model || element.modelIndex || "";
+		} catch (error) {
+		}
+		console.log(`[${thisResource.name}] OnElementStreamIn for element ${element.id} (type ${element.type}${(model != "") ? `, model ${model}` : ""})`);
+	}
 
 	syncElementProperties(element);
 });
@@ -694,6 +705,7 @@ const syncedElementDataKeys = {
 	],
 	object: [
 		"v.scale",
+		"v.objectPosition", // After v.scale, so the raise is known
 	],
 };
 
@@ -1768,11 +1780,21 @@ function applyObjectData(element, key, value) {
 				tempMatrix.setScale(new Vec3(value.x, value.y, value.z));
 				let tempPosition = element.position;
 				element.matrix = tempMatrix;
-				// Only raise it by what changed, since the same scale can be applied more than once
-				tempPosition.z += value.z - (appliedObjectScaleZ[element.id] || 0.0);
+				let basePosition = element.getData("v.objectPosition");
+				if (basePosition != null) {
+					// Moved by the server, so it's raised from there and not from where it is now
+					tempPosition = new Vec3(basePosition.x, basePosition.y, basePosition.z + value.z);
+				} else {
+					// Only raise it by what changed, since the same scale can be applied more than once
+					tempPosition.z += value.z - (appliedObjectScaleZ[element.id] || 0.0);
+				}
 				appliedObjectScaleZ[element.id] = value.z;
 				element.position = tempPosition;
 			}
+			break;
+
+		case "v.objectPosition":
+			element.position = new Vec3(value.x, value.y, value.z + (appliedObjectScaleZ[element.id] || 0.0));
 			break;
 
 		default:
