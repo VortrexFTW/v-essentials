@@ -90,13 +90,17 @@ if (game.game == V_GAME_MAFIA_ONE) {
 	addEventHandler("OnProcess", function (event, deltaTime) {
 		// The local look comes from v-firstperson, only while it's on and the player is in a vehicle
 		lookAtPos = null;
-		if (localPlayer != null && localPlayer.vehicle != null && mafiaOneFirstPersonResource != null && mafiaOneFirstPersonResource.isStarted && mafiaOneFirstPersonResource.isReady) {
-			if (mafiaOneFirstPersonResource.exports.isEnabled()) {
-				let position = mafiaOneFirstPersonResource.exports.getLookPosition();
-				if (position != null) {
-					lookAtPos = new Vec3(position[0], position[1], position[2]);
+		try {
+			if (localPlayer != null && localPlayer.vehicle != null && mafiaOneFirstPersonResource != null && mafiaOneFirstPersonResource.isStarted && mafiaOneFirstPersonResource.isReady) {
+				if (mafiaOneFirstPersonResource.exports.isEnabled()) {
+					let position = mafiaOneFirstPersonResource.exports.getLookPosition();
+					if (position != null) {
+						lookAtPos = new Vec3(position[0], position[1], position[2]);
+					}
 				}
 			}
+		} catch (error) {
+			// The local player isn't spawned (respawning, changing skin)
 		}
 
 		// The local ped's head is turned here directly, not through the network
@@ -122,37 +126,50 @@ if (game.game == V_GAME_MAFIA_ONE) {
 				continue;
 			}
 
-			let targetYaw = 0.0;
-			let targetPitch = 0.0;
-			if (look.position != null && ped.vehicle != null) {
-				let neck = ped.getBonePosition("neck");
-				if (neck != null) {
-					// Yaw 0 faces +Z, yaw 90 faces +X
-					let x = look.position.x - neck.x;
-					let y = look.position.y - neck.y;
-					let z = look.position.z - neck.z;
-					let front = ped.vehicle.rotationFront;
-					targetYaw = (Math.atan2(x, z) - Math.atan2(front.x, front.z)) * (180.0 / Math.PI);
-					targetYaw = (((targetYaw % 360.0) + 540.0) % 360.0) - 180.0;
-					targetYaw = Math.min(Math.max(targetYaw, -mafiaOneHeadYawLimit), mafiaOneHeadYawLimit);
-					targetPitch = Math.atan2(y, Math.sqrt((x * x) + (z * z))) * (180.0 / Math.PI);
-					targetPitch = Math.min(Math.max(targetPitch, -mafiaOneHeadPitchLimit), mafiaOneHeadPitchLimit);
+			// A ped that isn't spawned here (streamed out, respawning) throws on vehicle and getBonePosition.
+			// Uncaught, that would end this handler every frame and stop every other head from turning too.
+			try {
+				if (!processMafiaOneHeadLook(ped, look, step)) {
+					delete mafiaOneHeadLooks[pedId];
 				}
+			} catch (error) {
 			}
-
-			look.yaw += (targetYaw - look.yaw) * step;
-			look.pitch += (targetPitch - look.pitch) * step;
-
-			// Back to straight ahead with nothing to look at, nothing left to do for this one
-			if (look.position == null && Math.abs(look.yaw) < 0.05 && Math.abs(look.pitch) < 0.05) {
-				ped.setHeadLook(0.0, 0.0);
-				delete mafiaOneHeadLooks[pedId];
-				continue;
-			}
-
-			ped.setHeadLook(look.yaw * mafiaOneHeadYawSign, look.pitch * mafiaOneHeadPitchSign);
 		}
 	});
+}
+
+// ----------------------------------------------------------------------------
+
+// Eases one ped's head toward its look. Returns false once it's back to straight ahead with nothing to look at
+function processMafiaOneHeadLook(ped, look, step) {
+	let targetYaw = 0.0;
+	let targetPitch = 0.0;
+	if (look.position != null && ped.vehicle != null) {
+		let neck = ped.getBonePosition("neck");
+		if (neck != null) {
+			// Yaw 0 faces +Z, yaw 90 faces +X
+			let x = look.position.x - neck.x;
+			let y = look.position.y - neck.y;
+			let z = look.position.z - neck.z;
+			let front = ped.vehicle.rotationFront;
+			targetYaw = (Math.atan2(x, z) - Math.atan2(front.x, front.z)) * (180.0 / Math.PI);
+			targetYaw = (((targetYaw % 360.0) + 540.0) % 360.0) - 180.0;
+			targetYaw = Math.min(Math.max(targetYaw, -mafiaOneHeadYawLimit), mafiaOneHeadYawLimit);
+			targetPitch = Math.atan2(y, Math.sqrt((x * x) + (z * z))) * (180.0 / Math.PI);
+			targetPitch = Math.min(Math.max(targetPitch, -mafiaOneHeadPitchLimit), mafiaOneHeadPitchLimit);
+		}
+	}
+
+	look.yaw += (targetYaw - look.yaw) * step;
+	look.pitch += (targetPitch - look.pitch) * step;
+
+	if (look.position == null && Math.abs(look.yaw) < 0.05 && Math.abs(look.pitch) < 0.05) {
+		ped.setHeadLook(0.0, 0.0);
+		return false;
+	}
+
+	ped.setHeadLook(look.yaw * mafiaOneHeadYawSign, look.pitch * mafiaOneHeadPitchSign);
+	return true;
 }
 
 // ----------------------------------------------------------------------------
