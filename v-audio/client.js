@@ -200,6 +200,7 @@ function stopElementAudio(element, channel = "v.audio") {
 		element.removeData(`${channel}.obj`);
 	}
 	element.removeData(`${channel}.url`);
+	element.removeData(`${channel}.streamFrom`);
 }
 
 // ===========================================================================
@@ -234,14 +235,20 @@ function setElementAudio(element, url, loop = true, channel = "v.audio") {
 
 	let extraContentResource = null;
 	let soundFile = null;
+	let isStreaming = false;
 	if (url.toLowerCase().indexOf("http://") == -1 && url.toLowerCase().indexOf("https://") == -1) {
 		extraContentResource = getResources()
 			.filter(resource => resource != null)
-			.filter(resource => resource.isStarted == true && resource.isReady == true && typeof resource.exports.isCustomContentResource != "undefined")
+			// A resource that's still downloading is only usable if it can tell whether a sound has arrived
+			.filter(resource => resource.isStarted == true && typeof resource.exports.isCustomContentResource != "undefined"
+				&& (resource.isReady == true || typeof resource.exports.isCustomSoundDownloaded != "undefined"))
 			.filter(resource => typeof resource.exports.getCustomSound != "undefined")
 			.find(resource => resource.exports.doesCustomSoundExist(url) != false);
 
 		if (extraContentResource != undefined) {
+			// Checked first, so a download finishing in between is still picked up by the next update
+			isStreaming = typeof extraContentResource.exports.isCustomSoundDownloaded != "undefined"
+				&& !extraContentResource.exports.isCustomSoundDownloaded(url);
 			soundFile = extraContentResource.exports.getCustomSound(url);
 		}
 	} else {
@@ -250,6 +257,11 @@ function setElementAudio(element, url, loop = true, channel = "v.audio") {
 	}
 
 	if (soundFile == null) {
+		// Not downloaded yet and nothing to stream, so try again on the next update
+		if (isStreaming) {
+			return false;
+		}
+
 		// IMPORTANT: Each bad URL is only logged once. This runs many times a second, so without this check the console is flooded.
 		if (!errorURL.includes(url)) {
 			console.error(`[${thisResource.name}] Could not get audio file for URL: ${url}`);
@@ -260,11 +272,15 @@ function setElementAudio(element, url, loop = true, channel = "v.audio") {
 
 	element.setData(`${channel}.obj`, soundFile);
 	element.setData(`${channel}.url`, url);
+	if (isStreaming) {
+		element.setData(`${channel}.streamFrom`, extraContentResource.name);
+	}
 	// IMPORTANT: Starts silent until updateAudioSounds works out the distance. Without this, every new sound starts with a loud
 	// burst, however far away it is.
 	soundFile.volume = 0;
 
-	if (isInternetAudio == false && loop) {
+	// A stream can't seek, so only files are synced
+	if (isInternetAudio == false && !isStreaming && loop) {
 		let fileLength = 0;
 		if (typeof extraContentResource.exports.getCustomSoundLength == "undefined") {
 			if (!noVolumeWarning.includes(extraContentResource.name)) {
@@ -309,7 +325,8 @@ function updateAudioSounds(element, channel = "v.audio") {
 	// New sound, or the URL on this element changed (e.g. next dispatch message)
 	// IMPORTANT: Only starts a sound when it's new or its URL changed. Without this check, it restarts on every update and never gets
 	// past the first few milliseconds.
-	if (element.getData(`${channel}.url`) != audioData[0]) {
+	// A streamed sound is also restarted once its file has downloaded, to switch over to the file
+	if (element.getData(`${channel}.url`) != audioData[0] || isStreamedSoundDownloaded(element, channel)) {
 		if (!setElementAudio(element, audioData[0], audioData.length > 2 ? audioData[2] != false : true, channel)) {
 			return false;
 		}
@@ -350,6 +367,22 @@ function updateAudioSounds(element, channel = "v.audio") {
 			soundFile.volume = 0;
 		}
 	}
+}
+
+// ===========================================================================
+
+function isStreamedSoundDownloaded(element, channel) {
+	let resourceName = element.getData(`${channel}.streamFrom`);
+	if (resourceName == null) {
+		return false;
+	}
+
+	let resource = getResources().find(resource => resource != null && resource.name == resourceName);
+	if (resource == undefined || !resource.isStarted || typeof resource.exports.isCustomSoundDownloaded == "undefined") {
+		return false;
+	}
+
+	return resource.exports.isCustomSoundDownloaded(element.getData(`${channel}.url`));
 }
 
 // ===========================================================================

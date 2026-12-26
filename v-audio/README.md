@@ -20,4 +20,5 @@ On a vehicle, two more optional values can be added: `[String soundName, Float d
 * This resource will provide positional audio
 * The audio volume is based on distance to the element it's attached to
 * Can be used with any element type, even attached to players :D
+* A content resource that exports `isCustomSoundDownloaded` can stream a sound from a URL while its file is still downloading. v-audio switches to the file, synced for all players, once it has arrived
 * **Requires** any instance of a `v-extracontent` resource to serve the files! This will use the first one it finds that has the audio source.
