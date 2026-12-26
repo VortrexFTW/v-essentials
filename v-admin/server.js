@@ -27,6 +27,8 @@ let returnScriptsToClient = null;
 
 bindEventHandler("onResourceStart", thisResource, (event, resource) => {
 	loadConfig();
+	// IMPORTANT: Clears the server's bans first, so only the ones in config.json are left. Without this, bans that were deleted from
+	// the config stay active.
 	server.unbanAllIPs();
 	applyBansToServer();
 	applyAdminPermissions();
@@ -37,11 +39,15 @@ bindEventHandler("onResourceStart", thisResource, (event, resource) => {
 
 bindEventHandler("onResourceStop", thisResource, (event, resource) => {
 	server.unbanAllIPs();
+	// NOTE: Saving on stop overwrites config.json with what's in memory. Changes made to the file by hand while the resource is
+	// running are lost, unless /reloadadmins or /reloadbans was used first.
 	saveConfig();
 	removeBansFromServer();
 	collectAllGarbage();
 
 	getClients().forEach((client) => {
+		// IMPORTANT: Without this, players keep their admin level after this resource is stopped, and v-weather and others still
+		// accept it.
 		client.removeData("v.admin"); // Remove admin data from all players
 	});
 });
@@ -58,13 +64,14 @@ addEventHandler("onPlayerJoined", (event, client) => {
 		sendClientBlockedScripts();
 	}
 
+	// IMPORTANT: Asks the player for their admin token. Without this, admins have no permissions after joining.
 	triggerNetworkEvent("v.admin.token", client, scriptConfig.serverToken);
 });
 
 // ----------------------------------------------------------------------------
 
 addCommandHandler("kick", (command, params, client) => {
-	if(params == "") {
+	if (params == "") {
 		messageClient(`Usage: /kick <name/id>`, client, COLOUR_YELLOW);
 		return false;
 	}
@@ -76,6 +83,8 @@ addCommandHandler("kick", (command, params, client) => {
 		return false;
 	}
 
+	// IMPORTANT: SECURITY. Every command here needs its own level check like this one, followed by a return. Without it, any player
+	// can use the command.
 	if (client.getData("v.admin") < getLevelForCommand(command)) {
 		messageAdmins(`${client.name} tried to kick ${targetClient.name} but failed because they aren't high enough level.`);
 		return false;
@@ -98,7 +107,7 @@ addCommandHandler("scripts", (command, params, client) => {
 		return false;
 	}
 
-	if(params == "") {
+	if (params == "") {
 		messageClient(`Usage: /ban <name/id> <reason>`, client, COLOUR_YELLOW);
 		return false;
 	}
@@ -122,7 +131,7 @@ addCommandHandler("scripts", (command, params, client) => {
 // ----------------------------------------------------------------------------
 
 addCommandHandler("ban", (command, params, client) => {
-	if(params == "") {
+	if (params == "") {
 		messageClient(`Usage: /ban <name/id> <reason>`, client, COLOUR_YELLOW);
 		return false;
 	}
@@ -142,7 +151,15 @@ addCommandHandler("ban", (command, params, client) => {
 		return false;
 	}
 
-	scriptConfig.bans.push({ name: escapeJSONString(targetClient.name), ip: targetClient.ip, admin: escapeJSONString(client.name), reason: escapeJSONString(reasonParams), timeStamp: new Date().toLocaleDateString('en-GB') });
+	// IMPORTANT: The config keeps the ban for the next start, and server.banIP below applies it now. Without this, the ban is gone
+	// after a restart.
+	scriptConfig.bans.push({
+		name: escapeJSONString(targetClient.name),
+		ip: targetClient.ip,
+		admin: escapeJSONString(client.name),
+		reason: escapeJSONString(reasonParams),
+		timeStamp: new Date().toLocaleDateString('en-GB'),
+	});
 	saveConfig();
 	messageAdmins(`${targetClient.name}[${targetClient.index}] (IP: ${targetClient.ip}) has been banned by ${client.name}!`);
 	server.banIP(targetClient.ip, 0);
@@ -154,21 +171,22 @@ addCommandHandler("ban", (command, params, client) => {
 // ----------------------------------------------------------------------------
 
 addCommandHandler("unban", (command, params, client) => {
-	if(params == "") {
+	if (params == "") {
 		messageClient(`Usage: /unban <name/id>`, client, COLOUR_YELLOW);
 		return false;
 	}
 
 	if (client.getData("v.admin") < getLevelForCommand(command)) {
-		messageAdmins(`${client.name} tried to unban ${targetClient.name} but failed because they aren't high enough level.`);
+		messageAdmins(`${client.name} tried to unban '${params}' but failed because they aren't high enough level.`);
 		return false;
 	}
 
 	let removedBans = [];
-	for (let i in scriptConfig.bans) {
+	// Goes backwards because entries are taken out of the list. Going forwards would skip the one after each of them
+	for (let i = scriptConfig.bans.length - 1; i >= 0; i--) {
 		if (scriptConfig.bans[i].ip.indexOf(params) != -1 || scriptConfig.bans[i].name.toLowerCase().indexOf(params.toLowerCase()) != -1) {
 			server.unbanIP(scriptConfig.bans[i].ip);
-			let removedBan = scriptConfig.bans.splice(i, 1);
+			let removedBan = scriptConfig.bans.splice(i, 1)[0];
 			removedBans.push(removedBan);
 		}
 	}
@@ -184,7 +202,7 @@ addCommandHandler("unban", (command, params, client) => {
 // ----------------------------------------------------------------------------
 
 addCommandHandler("a", (command, params, client) => {
-	if(params == "") {
+	if (params == "") {
 		messageClient(`Usage: /a <message>`, client, COLOUR_YELLOW);
 		return false;
 	}
@@ -197,13 +215,15 @@ addCommandHandler("a", (command, params, client) => {
 // ----------------------------------------------------------------------------
 
 addCommandHandler("announce", (command, params, client) => {
-	if(params == "") {
+	if (params == "") {
 		messageClient(`Usage: /announce <message>`, client, COLOUR_YELLOW);
 		return false;
 	}
 
-	if (client.getData("v.admin") < getLevelForCommand(command)) {
+	// IMPORTANT: SECURITY. Without the "return false", players without permission could still send announcements.
+	if (getPlayerAdminLevel(client) < getLevelForCommand(command)) {
 		messageAdmins(`${client.name} tried to use announce but failed because they aren't high enough level.`);
+		return false;
 	}
 
 	messageAnnounce(params);
@@ -217,7 +237,7 @@ addCommandHandler("blockscript", (command, params, client) => {
 		return false;
 	}
 
-	if(params == "") {
+	if (params == "") {
 		messageClient(`Usage: /blockscript <script name>`, client, COLOUR_YELLOW);
 		return false;
 	}
@@ -233,14 +253,14 @@ addCommandHandler("blockscript", (command, params, client) => {
 // ----------------------------------------------------------------------------
 
 addCommandHandler("makeadmin", (command, params, client) => {
-	if(params == "") {
+	if (params == "") {
 		messageClient(`Usage: /makeadmin <id/name> <level>`, client, COLOUR_YELLOW);
 		return false;
 	}
 
 	let splitParams = params.split(" ");
 
-	if(splitParams.length < 2) {
+	if (splitParams.length < 2) {
 		messageClient(`Usage: /makeadmin <name/id> <level>`, client, COLOUR_YELLOW);
 		messageClient(`Use level 0 to remove admin. Command levels can be customized in config.json.`, client, COLOUR_AQUA);
 		return false;
@@ -259,6 +279,8 @@ addCommandHandler("makeadmin", (command, params, client) => {
 		return false;
 	}
 
+	// IMPORTANT: SECURITY. An admin can't give out a higher level than their own. Without this, a low level admin can make themselves
+	// (or a friend) a top level one.
 	if (level > getPlayerAdminLevel(client) && client.console == false) {
 		messageAdmins(`${client.name} tried to change admin status for ${targetClient.name} but failed because they tried to set a higher level (${level}) than their own (${getPlayerAdminLevel(client)}).`);
 		return false;
@@ -273,7 +295,7 @@ addCommandHandler("makeadmin", (command, params, client) => {
 			scriptConfig.admins[index].addedBy = escapeJSONString(client.name);
 			scriptConfig.admins[index].ip = targetClient.ip; // Update the IP address in the config
 
-			if(level >= scriptConfig.levelToUseBuiltInCommands) {
+			if (level >= scriptConfig.levelToUseBuiltInCommands) {
 				targetClient.administrator = true;
 			}
 
@@ -282,13 +304,24 @@ addCommandHandler("makeadmin", (command, params, client) => {
 		} else {
 			targetClient.setData("v.admin", level, true);
 			messageAdmins(`${client.name} made ${targetClient.name} a level ${level} admin!`);
+			// IMPORTANT: SECURITY. This is the admin's password, sent to their computer and saved there. A short or predictable one
+			// could be guessed. Anyone who can read config.json can copy the tokens in it.
 			let token = generateRandomString(128);
-			scriptConfig.admins.push({ ip: targetClient.ip, name: escapeJSONString(targetClient.name), level: level, token: token, addedBy: escapeJSONString(client.name) });
+			scriptConfig.admins.push({
+				ip: targetClient.ip,
+				name: escapeJSONString(targetClient.name),
+				level: level,
+				token: token,
+				addedBy: escapeJSONString(client.name),
+			});
 			triggerNetworkEvent("v.admin.token.save", targetClient, token, scriptConfig.serverToken);
 		}
 	} else {
 		let token = getTokenFromName(targetClient.name);
-		scriptConfig.admins = scriptConfig.admins.splice(scriptConfig.admins.findIndex(admin => admin.token != token), 1);
+		if (token != null) {
+			// IMPORTANT: Removes the saved admin. Without this, they get their level back the next time they join.
+			scriptConfig.admins = scriptConfig.admins.filter(admin => admin.token != token);
+		}
 		targetClient.removeData("v.admin");
 		messageAdmins(`${client.name} removed ${targetClient.name} from admin!`);
 	}
@@ -304,7 +337,7 @@ addCommandHandler("trainers", (command, params, client) => {
 		return false;
 	}
 
-	if(params == "") {
+	if (params == "") {
 		messageClient(`Usage: /trainers <id/name>`, client, COLOUR_YELLOW);
 		return false;
 	}
@@ -342,13 +375,13 @@ addCommandHandler("trainers", (command, params, client) => {
 // ----------------------------------------------------------------------------
 
 addCommandHandler("ip", (command, params, client) => {
-	if(params == "") {
+	if (params == "") {
 		messageClient(`Usage: /ip <id/name>`, client, COLOUR_YELLOW);
 		return false;
 	}
 
 	if (client.getData("v.admin") < getLevelForCommand(command)) {
-		messageAdmins(`${client.name} tried to get IP address for ${targetClient.name} but failed because they aren't high enough admin.`);
+		messageAdmins(`${client.name} tried to get IP address for '${params}' but failed because they aren't high enough admin.`);
 		return false;
 	}
 
@@ -365,13 +398,13 @@ addCommandHandler("ip", (command, params, client) => {
 // ----------------------------------------------------------------------------
 
 addCommandHandler("geoip", (command, params, client) => {
-	if(params == "") {
+	if (params == "") {
 		messageClient(`Usage: /ip <id/name>`, client, COLOUR_YELLOW);
 		return false;
 	}
 
 	if (client.getData("v.admin") < getLevelForCommand(command)) {
-		messageAdmins(`${client.name} tried to get GeoIP (location) information for ${targetClient.name} but failed because they aren't high enough admin.`);
+		messageAdmins(`${client.name} tried to get GeoIP (location) information for '${params}' but failed because they aren't high enough admin.`);
 		return false;
 	}
 
@@ -461,6 +494,7 @@ function getClientFromParams(params) {
 	let clients = getClients();
 
 	// Exact ID first, so "1" doesn't partial-match a name containing "1"
+	// IMPORTANT: Without this, /ban 1 could hit a player with a 1 in their name instead of the player with ID 1.
 	if (/^\d+$/.test(params)) {
 		let byId = clients.find((client) => client.index == Number(params));
 		if (byId) {
@@ -526,6 +560,8 @@ function loadConfig() {
 		if (scriptConfig == null) {
 			logError("Could not parse existing config.json. A new one will be created ...");
 			logWarn("The old config.json will be renamed to config.corrupted.json so you don't lose any data");
+			// IMPORTANT: Keeps a copy of the broken config before a new one replaces it. Without this, one typo in config.json deletes
+			// every admin and ban.
 			saveTextFile("config.corrupted.json", configFile);
 			scriptConfig = {};
 			fixMissingConfigStuff(false);
@@ -556,6 +592,8 @@ function isAdminToken(token) {
 
 // ----------------------------------------------------------------------------
 
+// IMPORTANT: The server's own ban list is empty after a restart, so the saved bans are added to it here. Without this, everyone who
+// was banned can join again.
 function applyBansToServer() {
 	removeBansFromServer();
 	scriptConfig.bans.forEach((ban) => {
@@ -588,6 +626,8 @@ function escapeJSONString(str) {
 
 function applyAdminPermissions() {
 	getClients().forEach((client) => {
+		// IMPORTANT: Everyone goes back to 0 and has to send their token again (see the end of this function). Without this,
+		// /reloadadmins doesn't take away permissions from removed admins.
 		client.setData("v.admin", 0, true); // Reset admin level
 
 		if (typeof client.trainers != "undefined") {
@@ -636,11 +676,13 @@ function sendClientBlockedScripts(client) {
 function fixMissingConfigStuff(checkOldConfig = true) {
 	let oldConfig = "";
 
-	if(checkOldConfig) {
+	if (checkOldConfig) {
 		oldConfig = JSON.stringify(scriptConfig, null, '\t');
 	}
 
 	if (typeof scriptConfig.serverToken == "undefined") {
+		// IMPORTANT: Clients save their admin token under this value. If it changes, no admin token is found any more and every admin
+		// has to be added again.
 		scriptConfig.serverToken = generateRandomString(32);
 	}
 
@@ -661,7 +703,7 @@ function fixMissingConfigStuff(checkOldConfig = true) {
 			"geoip": 1,
 			"reloadadmins": 1,
 			"reloadbans": 1
-		}
+		};
 	}
 
 	if (typeof scriptConfig.geoip == "undefined") {
@@ -689,7 +731,9 @@ function fixMissingConfigStuff(checkOldConfig = true) {
 		scriptConfig.trainers = [];
 	}
 
-	for (let i in scriptConfig.admins) {
+	// IMPORTANT: Admins without a token are removed. Without this, isAdminToken fails on them, and a player who sends no token could
+	// match one.
+	for (let i = scriptConfig.admins.length - 1; i >= 0; i--) {
 		if (typeof scriptConfig.admins[i].token == "undefined") {
 			logWarn(`Removed admin '${scriptConfig.admins[i].name}' at index ${Number(i) + 1} because it was missing a token.`);
 			scriptConfig.admins.splice(i, 1);
@@ -748,7 +792,9 @@ addNetworkHandler("v.admin.token", function (fromClient, token) {
 		fromClient.trainers = matchedTrainers ? true : areTrainersEnabledForEverybody();
 	}
 
-	if(isLanIP(fromClient.ip)) {
+	// IMPORTANT: SECURITY. Local connections get full admin without a token. If players connect through a proxy or tunnel on this
+	// computer, they all look local and all become admin. Remove this block in that case.
+	if (isLanIP(fromClient.ip)) {
 		messageAdmins(`${fromClient.name} is connecting from localhost and has full admin permissions!`);
 		fromClient.setData("v.admin", 9999999, true);
 		fromClient.administrator = true;
@@ -757,6 +803,8 @@ addNetworkHandler("v.admin.token", function (fromClient, token) {
 
 	const matchedAdmin = scriptConfig.admins.find((admin) => admin.token === token);
 
+	// IMPORTANT: SECURITY. Kicks players who use an admin's name without having their token. Without this, anyone can pretend to be
+	// an admin in chat.
 	if (isAdminName(fromClient.name)) {
 		if (getTokenFromName(fromClient.name) !== token) {
 			messageAdmins(`${fromClient.name} was kicked from the server because they have an admin's name but invalid token.`);
@@ -766,9 +814,11 @@ addNetworkHandler("v.admin.token", function (fromClient, token) {
 		}
 	}
 
+	// IMPORTANT: SECURITY. This is the only place where players get an admin level when joining. It has to depend on the token only,
+	// since a name can be copied.
 	if (matchedAdmin) {
 		fromClient.setData("v.admin", matchedAdmin.level, true);
-		if(matchedAdmin.level >= scriptConfig.levelToUseBuiltInCommands) {
+		if (matchedAdmin.level >= scriptConfig.levelToUseBuiltInCommands) {
 			fromClient.administrator = true;
 		}
 
@@ -803,7 +853,9 @@ function areTrainersEnabledForEverybody() {
 function getLevelForCommand(command) {
 	if (typeof scriptConfig.commandLevels[command.toLowerCase()] == "undefined") {
 		logWarn(`Command level for '${command}' is not defined in config.json`);
-		return 0;
+		// IMPORTANT: SECURITY. Every player has at least level 0. Without this, a command that's missing from commandLevels in
+		// config.json could be used by everyone.
+		return scriptConfig.levelToUseBuiltInCommands;
 	}
 
 	return scriptConfig.commandLevels[command.toLowerCase()];
@@ -812,6 +864,8 @@ function getLevelForCommand(command) {
 // ----------------------------------------------------------------------------
 
 function getPlayerAdminLevel(client) {
+	// IMPORTANT: The server console has no v.admin value, so it's given the highest level here. Without this, it can't run the
+	// commands that use this function.
 	if (client.console == true) {
 		return 99999999;
 	}
@@ -826,9 +880,10 @@ function getPlayerAdminLevel(client) {
 // ----------------------------------------------------------------------------
 
 function isLanIP(ip) {
-	let lanOctets = ["127", "192", "10"];
+	// IMPORTANT: SECURITY. Everybody this returns true for gets full admin. 127 and 10 are always private, but of 192 only 192.168 is.
+	// Other 192 addresses belong to normal internet users.
 	let ipSplit = ip.split(".");
-	return lanOctets.includes(ipSplit[0]);
+	return ipSplit[0] == "127" || ipSplit[0] == "10" || (ipSplit[0] == "192" && ipSplit[1] == "168");
 }
 
 // ----------------------------------------------------------------------------

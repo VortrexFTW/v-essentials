@@ -23,6 +23,7 @@ let afkStatusFont = null;
 let pingFont = null;
 let nametagDistance = 50.0;
 let nametagWidth = 70;
+// IMPORTANT: Indexed by game ID, so the first line holds the place of game 0. Removing a line moves the rest to the wrong game.
 let nametagColour = [
 	[0, 0, 0],                    		// (Invalid game)
 	[51, 153, 255],            			// GTA III
@@ -70,6 +71,7 @@ function drawNametag(screenPos, health, armour, text, ping, alpha, distance, col
 
 	alpha *= 0.75;
 	let width = nametagWidth;
+	// IMPORTANT: Keeps the values between 0 and 1. Without this, health above 100 draws the bar past the end of its background.
 	health = Math.max(0.0, Math.min(1.0, health));
 	armour = Math.max(0.0, Math.min(1.0, armour));
 
@@ -103,7 +105,19 @@ function drawNametag(screenPos, health, armour, text, ping, alpha, distance, col
 	// Nametag
 	if (nametagFont != null) {
 		let size = nametagFont.measure(text, game.width, 0.0, 0.0, nametagFont.size, false, false);
-		nametagFont.render(text, [screenPos.x - size[0] / 2, screenPos.y - size[1] / 2], game.width, 0.0, 0.0, nametagFont.size, colour, false, false, false, true);
+		nametagFont.render(
+			text,
+			[screenPos.x - size[0] / 2, screenPos.y - size[1] / 2],
+			game.width,
+			0.0,
+			0.0,
+			nametagFont.size,
+			colour,
+			false,
+			false,
+			false,
+			true
+		);
 	}
 
 	// Go up another 10 pixels for the next part
@@ -113,7 +127,19 @@ function drawNametag(screenPos, health, armour, text, ping, alpha, distance, col
 	if (afkStatusFont != null) {
 		if (afk) {
 			let size = afkStatusFont.measure("PAUSED", game.width, 0.0, 0.0, afkStatusFont.size, false, false);
-			afkStatusFont.render("PAUSED", [screenPos.x - size[0] / 2, screenPos.y - size[1] / 2], game.width, 0.0, 0.0, afkStatusFont.size, toColour(255, 0, 0, 255), false, false, false, true);
+			afkStatusFont.render(
+				"PAUSED",
+				[screenPos.x - size[0] / 2, screenPos.y - size[1] / 2],
+				game.width,
+				0.0,
+				0.0,
+				afkStatusFont.size,
+				toColour(255, 0, 0, 255),
+				false,
+				false,
+				false,
+				true
+			);
 		}
 	}
 }
@@ -125,7 +151,7 @@ function updateNametags(element, playerPos) {
 		let elementPos = (game.game == V_GAME_MAFIA_ONE && typeof element.neckPosition != "undefined") ? element.neckPosition : element.position;
 		//let client = getClientFromPlayer(element);
 
-		if(game.game != V_GAME_MAFIA_ONE) {
+		if (game.game != V_GAME_MAFIA_ONE) {
 			elementPos.z += 0.9;
 		} else {
 			elementPos.y += 0.4;
@@ -133,6 +159,8 @@ function updateNametags(element, playerPos) {
 
 		// Too far away to have a nametag, so skip the rest
 		let distance = getDistance(playerPos, elementPos);
+		// IMPORTANT: Skips players who are too far away. Without this, everyone's name is drawn from across the map, and the alpha
+		// below goes negative.
 		if (distance >= nametagDistance) {
 			return;
 		}
@@ -140,6 +168,7 @@ function updateNametags(element, playerPos) {
 		let screenPos = getScreenFromWorldPosition(elementPos);
 
 		// Mafia 1 gives 0, 0 for anything behind the camera
+		// IMPORTANT: Without this, players behind the camera get a nametag in the top left corner of the screen.
 		if (game.game == V_GAME_MAFIA_ONE && screenPos.x == 0 && screenPos.y == 0) {
 			return;
 		}
@@ -151,7 +180,7 @@ function updateNametags(element, playerPos) {
 			}
 
 			let armour = 0;
-			if(game.game != V_GAME_MAFIA_ONE) {
+			if (game.game != V_GAME_MAFIA_ONE) {
 				armour = element.armour / 100.0;
 				if (armour > 1.0) {
 					armour = 1.0;
@@ -191,7 +220,7 @@ function getClientFromPlayer(player) {
 
 // ----------------------------------------------------------------------------
 
-addNetworkHandler("armour", function (client, ped, armour) {
+addNetworkHandler("armour", function (ped, armour) {
 	if (ped != null) {
 		ped.armour = armour;
 	}
@@ -200,6 +229,8 @@ addNetworkHandler("armour", function (client, ped, armour) {
 // ----------------------------------------------------------------------------
 
 addEventHandler("OnDrawnHUD", function (event) {
+	// IMPORTANT: This runs every frame, also before spawning and before the font is loaded. Without this check, it fails on every one
+	// of those frames.
 	if (localPlayer == null || nametagFont == null) {
 		return;
 	}

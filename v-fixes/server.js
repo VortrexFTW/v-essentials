@@ -6,6 +6,8 @@ let vehicleSpeedLimitOff = 1000.0; // v.speedLimit for no limit (keep the same a
 
 // ===========================================================================
 
+// IMPORTANT: Registers the server side of the custom events. Without a line here, triggering that event fails, and gamemodes that
+// listen for it (crp-gamemode does) don't get it.
 addEvent("OnPedEnteredSphereEx", 2);
 addEvent("OnPedExitedSphereEx", 2);
 addEvent("OnPedEnteredVehicleEx", 3); // Called when ped finishes entering vehicle
@@ -47,6 +49,8 @@ addNetworkHandler("OnVehicleCruiseControlCancelled", function (client, vehicleId
 		return;
 	}
 
+	// IMPORTANT: SECURITY. Only the player who syncs the vehicle may report on it. Without this check, any modified client could
+	// control everyone's cars. The other handlers in this file have the same check for the same reason.
 	if (vehicle.syncer != client) {
 		return;
 	}
@@ -58,7 +62,16 @@ addNetworkHandler("OnVehicleCruiseControlCancelled", function (client, vehicleId
 // ===========================================================================
 
 addNetworkHandler("OnPedBusted", function (client, pedId) {
-	triggerEvent("OnPedBusted", getElementFromId(pedId), getElementFromId(pedId));
+	let ped = getElementFromId(pedId);
+	if (ped == null) {
+		return;
+	}
+
+	if (ped.syncer != client) {
+		return;
+	}
+
+	triggerEvent("OnPedBusted", ped, ped);
 });
 
 // ===========================================================================
@@ -78,9 +91,11 @@ addNetworkHandler("OnPedEnteredVehicleEx", function (client, pedId, vehicleId, s
 		return;
 	}
 
+	// IMPORTANT: The seat is stored here for other resources to read. Without this, they can't tell drivers from passengers.
 	ped.setData("v.seat", seat);
 	// MafiaC drops a carried object when the ped gets in a car
 	if (ped.getData("v.carry") != null) {
+		// IMPORTANT: Without this, the carried object is put back in the ped's hands while they're sitting in the car.
 		ped.removeData("v.carry");
 		triggerNetworkEvent("v.data", null, ped.id, "v.carry");
 	}
@@ -242,6 +257,7 @@ addNetworkHandler("OnPedDeathEx", function (client, pedId) {
 	triggerEvent("OnPedDeathEx", ped, ped);
 
 	if (ped.isType(ELEMENT_PLAYER)) {
+		// IMPORTANT: v-spawn and gamemodes respawn players from this event. Without this, dead players stay dead.
 		triggerEvent("OnPlayerDeathEx", client, client);
 	}
 });
@@ -434,6 +450,8 @@ addNetworkHandler("OnVehicleRoofChanged", function (client, vehicleId, state) {
 		return false;
 	}
 
+	// IMPORTANT: SECURITY. The value comes from a client and is sent to everyone. Without this check, a modified client could send
+	// anything through it.
 	if (typeof state != "boolean") {
 		return false;
 	}
@@ -464,6 +482,7 @@ addNetworkHandler("OnVehicleDamageChanged", function (client, vehicleId, damage)
 		return false;
 	}
 
+	// NOTE: Resources that save vehicles can use the OnVehicleDamageChanged event below to keep the newest damage.
 	// This is the damage the car already has, so it's only stored for stream in. Applying it live could undo newer damage
 	// on the syncer's side, so there's no v.data event for it.
 	vehicle.setData("v.damage", damage, true);

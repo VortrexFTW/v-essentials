@@ -11,6 +11,8 @@ addNetworkHandler(`sb.w.garage`, function (client, garageId, state) {
 // ----------------------------------------------------------------------------
 
 addNetworkHandler(`sb.w.time`, function (client, hour, minute) {
+	// IMPORTANT: SECURITY. These change the world for everyone, so only admins can use them. The client's own check can be skipped by
+	// a modified client, so it has to be done here too.
 	if (!client.administrator) {
 		messageClient(`You must be an administrator to change this!`, client, errorMessageColour);
 		return false;
@@ -137,6 +139,11 @@ addNetworkHandler(`sb.w.civiliandensity`, function (client, density) {
 // ----------------------------------------------------------------------------
 
 addNetworkHandler(`sb.w.gamespeed`, function (client, gamespeed) {
+	if (!client.administrator) {
+		messageClient(`You must be an administrator to change this!`, client, errorMessageColour);
+		return false;
+	}
+
 	let outputMessage = ``;
 
 	triggerNetworkEvent(`sb.w.gamespeed`, null, gamespeed);
@@ -237,6 +244,7 @@ addNetworkHandler(`sb.w.explosion`, function (client, position, radius, force) {
 // ----------------------------------------------------------------------------
 
 addNetworkHandler(`sb.w.map`, function (client, mapName) {
+	// IMPORTANT: SECURITY. Without this check, any player can change the map for the whole server.
 	if (!client.administrator) {
 		messageClient(`You must be an administrator to change this!`, client, errorMessageColour);
 		return false;

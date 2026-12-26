@@ -18,7 +18,7 @@ const V_GAME_MAFIA_ONE_DE = 13;
 // ----------------------------------------------------------------------------
 
 bindEventHandler("OnResourceStart", thisResource, function(event, resource) {
-	if(server.game != V_GAME_GTA_SA && server.game != V_GAME_MAFIA_ONE && server.game != V_GAME_MAFIA_TWO) {
+	if (server.game != V_GAME_GTA_SA && server.game != V_GAME_MAFIA_ONE && server.game != V_GAME_MAFIA_TWO) {
 		console.warn("The v-lookat resource only works on GTA San Andreas, Mafia 1 and Mafia 2. Stopping resource ...");
 		thisResource.stop();
 	}
@@ -26,7 +26,13 @@ bindEventHandler("OnResourceStart", thisResource, function(event, resource) {
 
 // ----------------------------------------------------------------------------
 
+// IMPORTANT: Passes the look on to every client. Without this, players only see their own head move. SECURITY: the
+// ped comes from the client. Without the check, a modified client could turn other players' heads.
 addNetworkHandler("v.p.lookat", function(client, ped, position) {
+	if (ped == null || ped != client.player) {
+		return;
+	}
+
 	triggerNetworkEvent("v.p.lookat", null, ped, position);
 });
 
