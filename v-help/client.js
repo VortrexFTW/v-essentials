@@ -45,6 +45,7 @@ addCommandHandler("help", function (command, params) {
 				break;
 
 			case "code":
+				// NOTE: This only hides the commands from the list. The server does the real permission check in v-runcode.
 				if (localClient.administrator) {
 					message("[#666666]The following commands can be used for code execution:", COLOUR_WHITE);
 					message("/jse /sse /lse /jsr /ssr /lsr", COLOUR_WHITE);
@@ -80,7 +81,6 @@ addCommandHandler("help", function (command, params) {
 			default:
 				showMainHelpList();
 				break;
-
 		}
 	}
 });
@@ -92,6 +92,8 @@ function showMainHelpList() {
 
 	let enabledCategories = "";
 	let enabledKeys = "";
+	// IMPORTANT: Each category is only shown when its resource exists and is running. Without the null checks, /help fails on servers
+	// that don't have one of these resources.
 	if (findResourceByName("v-sandbox") != null) {
 		if (findResourceByName("v-sandbox").isStarted) {
 			enabledCategories += " 🔹 vehicle";
@@ -104,19 +106,19 @@ function showMainHelpList() {
 
 	if (findResourceByName("v-admin") != null) {
 		if (findResourceByName("v-admin").isStarted) {
-			enabledCategories += " 🔹 admin"
+			enabledCategories += " 🔹 admin";
 		}
 	}
 
 	if (findResourceByName("v-runcode") != null) {
 		if (findResourceByName("v-runcode").isStarted) {
-			enabledCategories += " 🔹 code"
+			enabledCategories += " 🔹 code";
 		}
 	}
 
 	if (findResourceByName("v-afk") != null) {
 		if (findResourceByName("v-afk").isStarted) {
-			enabledCategories += " 🔹 afk"
+			enabledCategories += " 🔹 afk";
 		}
 	}
 

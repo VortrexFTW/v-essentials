@@ -19,19 +19,24 @@ const V_GAME_MAFIA_ONE_DE = 13;
 
 function GetTargetPhysical() {
 	let vehicle = localPlayer.vehicle;
-	if (vehicle != null)
+	if (vehicle != null) {
 		return vehicle;
+	}
 	return localPlayer;
 }
 
 function SpeedKey(physical, multiplier) {
-	if (physical == null)
+	if (physical == null) {
 		physical = GetTargetPhysical();
+	}
 
+	// IMPORTANT: Only the player who syncs a vehicle can move it. Without this check, the change is overwritten by the syncer right
+	// away and the car jerks back.
 	if (physical.isSyncer) {
 		// set train speed
-		if (physical.isType(ELEMENT_TRAIN))
+		if (physical.isType(ELEMENT_TRAIN)) {
 			physical.speed *= multiplier;
+		}
 
 		let velocity = physical.velocity;
 		velocity[0] *= multiplier;
@@ -48,8 +53,9 @@ function SpeedKey(physical, multiplier) {
 }
 
 function VehicleJump(physical) {
-	if (physical == null)
+	if (physical == null) {
 		physical = GetTargetPhysical();
+	}
 
 	if (physical.isSyncer) {
 		//if (physical.isType(ELEMENT_TRAIN))
@@ -58,8 +64,9 @@ function VehicleJump(physical) {
 		let mat = physical.matrix;
 
 		let multiplier = 1.0;
-		if (game.game == V_GAME_GTA_IV)
+		if (game.game == V_GAME_GTA_IV) {
 			multiplier = 20.0;
+		}
 		let velocity = physical.velocity;
 		velocity[0] += mat.getElement(1 * 4 + 0) * 0.3 * multiplier;
 		velocity[1] += mat.getElement(1 * 4 + 1) * 0.3 * multiplier;
@@ -70,8 +77,10 @@ function VehicleJump(physical) {
 }
 
 bindKey(SDLK_7, KEYSTATE_DOWN, (key) => {
-	if (localPlayer != null)
+	// IMPORTANT: There's no player ped before spawning. Without these checks, pressing the keys then causes an error.
+	if (localPlayer != null) {
 		VehicleJump();
+	}
 }, true);
 
 addEventHandler("OnKeyDown", (event, keyCode, scanCode, mod) => {
@@ -79,27 +88,35 @@ addEventHandler("OnKeyDown", (event, keyCode, scanCode, mod) => {
 		case SDLK_F8:
 			{
 				let Peds = getPeds();
-				for (let i = 0; i < Peds.length; i++)
-					if (Peds[i] != localPlayer)
+				for (let i = 0; i < Peds.length; i++) {
+					// IMPORTANT: Skips the player's own ped. Without this, F8 deletes it too.
+					if (Peds[i] != localPlayer) {
 						destroyElement(Peds[i]);
+					}
+				}
 
 				let Vehicles = getVehicles();
-				for (let i = 0; i < Vehicles.length; i++)
-					if (localPlayer == null || Vehicles[i] != localPlayer.vehicle)
+				for (let i = 0; i < Vehicles.length; i++) {
+					if (localPlayer == null || Vehicles[i] != localPlayer.vehicle) {
 						destroyElement(Vehicles[i]);
+					}
+				}
 			}
 			break;
 		case SDLK_2:
-			if (localPlayer != null)
+			if (localPlayer != null) {
 				SpeedKey(null, 2);
+			}
 			break;
 		case SDLK_3:
-			if (localPlayer != null)
+			if (localPlayer != null) {
 				SpeedKey(null, 0);
+			}
 			break;
 		case SDLK_5:
-			if (localPlayer != null)
+			if (localPlayer != null) {
 				SpeedKey(null, -1);
+			}
 			break;
 		case SDLK_6:
 			{

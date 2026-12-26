@@ -20,6 +20,8 @@ bindEventHandler("OnResourceStart", thisResource, function (event, resource) {
 });
 
 bindEventHandler("OnResourceStop", thisResource, function (event, resource) {
+	// IMPORTANT: Puts the game's own controls back when the resource stops. Without this, the player keeps the mouse camera's
+	// controls without its camera.
 	SetStandardControlsEnabled(false);
 });
 
@@ -40,8 +42,9 @@ function GetCurrentPlayerIndex() {
 }
 
 function GetPlayerPed(uiIndex) {
-	if (uiIndex >= 1)
+	if (uiIndex >= 1) {
 		throw new Error("player index out of range");
+	}
 	return localPlayer;
 }
 
@@ -56,22 +59,27 @@ let ENTITYTYPE_OBJECT = 4;
 let ENTITYTYPE_DUMMY = 5;
 
 function GetEntityType(Entity) {
-	if (Entity.isType(ELEMENT_BUILDING))
+	if (Entity.isType(ELEMENT_BUILDING)) {
 		return ENTITYTYPE_BUILDING;
-	if (Entity.isType(ELEMENT_VEHICLE))
+	}
+	if (Entity.isType(ELEMENT_VEHICLE)) {
 		return ENTITYTYPE_VEHICLE;
-	if (Entity.isType(ELEMENT_PED))
+	}
+	if (Entity.isType(ELEMENT_PED)) {
 		return ENTITYTYPE_PED;
-	if (Entity.isType(ELEMENT_OBJECT))
+	}
+	if (Entity.isType(ELEMENT_OBJECT)) {
 		return ENTITYTYPE_OBJECT;
+	}
 	//if (Entity.isType(ELEMENT_DUMMY))
 	//	return ENTITYTYPE_DUMMY;
 	return undefined;
 }
 
 function GetPlaceableMatrix(pPlaceable) {
-	if (pPlaceable == GetCamera())
+	if (pPlaceable == GetCamera()) {
 		return game.cameraMatrix;
+	}
 	return pPlaceable.matrix;
 }
 
@@ -84,8 +92,9 @@ function GetModelBoundingSphere(usModel) {
 }
 
 function GetMouseSpeed() {
-	if (gui.cursorEnabled)
+	if (gui.cursorEnabled) {
 		return [0, 0];
+	}
 	let MouseSpeed = game.getMouseSpeed();
 	return [MouseSpeed.x, -MouseSpeed.y];
 }
@@ -105,7 +114,7 @@ let GetCamera;
 
 	GetCamera = function () {
 		return Camera;
-	}
+	};
 }
 
 function AreEntityCollisionsEnabled(pEntity) {
@@ -116,14 +125,39 @@ function SetEntityCollisionsEnabled(pEntity, bCollisionsEnabled) {
 	pEntity.collisionsEnabled = bCollisionsEnabled;
 }
 
-function ProcessLineOfSight(vecStartX, vecStartY, vecStartZ, vecEndX, vecEndY, vecEndZ, bCheckBuildings, bCheckVehicles, bCheckPeds, bCheckObjects, bCheckDummies, bCheckSeeThroughStuff, bIgnoreSomeObjectsForCamera) {
+function ProcessLineOfSight(
+	vecStartX,
+	vecStartY,
+	vecStartZ,
+	vecEndX,
+	vecEndY,
+	vecEndZ,
+	bCheckBuildings,
+	bCheckVehicles,
+	bCheckPeds,
+	bCheckObjects,
+	bCheckDummies,
+	bCheckSeeThroughStuff,
+	bIgnoreSomeObjectsForCamera
+) {
 	if (game.processLineOfSight === undefined) {
 		console.warn("game.processLineOfSight not implemented");
 		return [null];
 	}
-	let Result = game.processLineOfSight([vecStartX, vecStartY, vecStartZ], [vecEndX, vecEndY, vecEndZ], bCheckBuildings, bCheckVehicles, bCheckPeds, bCheckObjects, bCheckDummies, bCheckSeeThroughStuff, bIgnoreSomeObjectsForCamera);
-	if (Result == null)
+	let Result = game.processLineOfSight(
+		[vecStartX, vecStartY, vecStartZ],
+		[vecEndX, vecEndY, vecEndZ],
+		bCheckBuildings,
+		bCheckVehicles,
+		bCheckPeds,
+		bCheckObjects,
+		bCheckDummies,
+		bCheckSeeThroughStuff,
+		bIgnoreSomeObjectsForCamera
+	);
+	if (Result == null) {
 		return [null];
+	}
 	return [Result.position.x, Result.position.y, Result.position.z, Result.normal.x, Result.normal.y, Result.normal.z, Result.entity];
 }
 
@@ -142,15 +176,13 @@ function GetTickCount(bGTA) {
 	return bGTA ? game.tickCount : sdl.ticks;
 }
 
-function easingSinusoidalInOut(t, b, c, d)//TODO: Move this to MathUtil.js
-{
+function easingSinusoidalInOut(t, b, c, d) { // TODO: Move this to MathUtil.js
 	return -c / 2 * (Math.cos((Math.PI) * t / d) - 1) + b;
 }
 
 //TODO: extract
 
-function applyMultiplierTimeStep(m, t)//TODO: Move this to MathUtil.js
-{
+function applyMultiplierTimeStep(m, t) { // TODO: Move this to MathUtil.js
 	return Math.max(Math.min(1.0 - (1.0 - m) * (t), 1), 0);
 }
 
@@ -247,8 +279,9 @@ function getLength(x, y, z) {
 
 function normalise(x, y, z) {
 	let length = getLength(x, y, z);
-	if (length == 0)
+	if (length == 0) {
 		throw new Error("an attempt was made to normalise a three dimensional vector with a length of zero");
+	}
 	return [x / length, y / length, z / length];
 }
 
@@ -309,8 +342,9 @@ function startCameraEase() {
 }
 
 function applyCameraEase(matrix) {
-	if (!easeCamera)
+	if (!easeCamera) {
 		return matrix;
+	}
 	let ease = (GetTickCount(true) - easeStartTicks) / easeDuration;
 	if (ease < 1) {
 		ease = easingSinusoidalInOut(ease, 0, 1, 1);
@@ -341,8 +375,9 @@ let cameraRotY;
 function getCameraTarget() {
 	let playerPed = GetPlayerPed(GetCurrentPlayerIndex());
 	let vehicle = GetPedVehicle(playerPed);
-	if (vehicle != null)
+	if (vehicle != null) {
 		return vehicle;
+	}
 	if (playerPed != null) {
 		//if (playerPed.health <= 1)//Breaks because of fade//2019 Lucas was here!
 		//	return null;
@@ -352,31 +387,35 @@ function getCameraTarget() {
 }
 
 function isRelativeToTarget(target) {
-	if (GetEntityType(target) == ENTITYTYPE_PED)
+	if (GetEntityType(target) == ENTITYTYPE_PED) {
 		return false;
-	return false
+	}
+	return false;
 }
 
 function isClipped(target) {
-	if (GetEntityType(target) == ENTITYTYPE_PED)
+	if (GetEntityType(target) == ENTITYTYPE_PED) {
 		return true;
+	}
 	return true;
 }
 
 //2019 Lucas was here!
 function ShouldReturnToRestRotation(Target) {
-	if (GetEntityType(Target) == ENTITYTYPE_PED)
+	if (GetEntityType(Target) == ENTITYTYPE_PED) {
 		return false;
+	}
 	return true;
 }
 
 function getCameraRestRotation(target) {
 	let targetMatrix = GetPlaceableMatrix(target);
 	let rotZ;
-	if (isRelativeToTarget(target))
+	if (isRelativeToTarget(target)) {
 		rotZ = 0;
-	else
+	} else {
 		rotZ = -Math.atan2(targetMatrix.m21, targetMatrix.m22);
+	}
 	let rotY = -0.2;
 	return [rotZ, rotY];
 }
@@ -398,8 +437,9 @@ function processReturnToRestRotation() {
 
 	//2019 Lucas was here!
 	let Target = getCameraTarget();
-	if (!ShouldReturnToRestRotation(Target))
+	if (!ShouldReturnToRestRotation(Target)) {
 		return;
+	}
 	IdleTime += DeltaTime;
 	if (IdleTime > 1.5) {
 		let Velocity = Target.velocity;
@@ -409,8 +449,9 @@ function processReturnToRestRotation() {
 		let Multiplier = Math.min(AbsSpeed / 0.75, 1);
 		if (Multiplier != 0) {
 			let [TargetCameraRotZ2, TargetCameraRotY2] = getCameraRestRotation(Target);
-			if (Speed < 0)
+			if (Speed < 0) {
 				TargetCameraRotZ2 += Math.PI;
+			}
 			let TimeStep = game.timeStep / 50 * 60;
 			cameraRotZ += getDifferenceBetweenAngles(cameraRotZ, TargetCameraRotZ2) * applyMultiplierTimeStep(1 / 20, TimeStep) * Multiplier;
 			cameraRotY += getDifferenceBetweenAngles(cameraRotY, TargetCameraRotY2) * applyMultiplierTimeStep(1 / 20, TimeStep) * Multiplier;
@@ -452,8 +493,7 @@ function getCameraOffsetInfo(target) {
 		maxZIncrease = 1;
 		minRadius = 2;
 		maxRadius = 3.0535011291504;
-	}
-	else {
+	} else {
 		minDistance = 8;
 		maxDistance = 16;
 		minZIncrease = 1;
@@ -475,9 +515,10 @@ function update() {
 		if (oldCameraTarget != target) {
 			//if (oldCameraTarget != null)//2019 Lucas was here!
 			let Position = target.position;
-			if (OldPosition == null || getLength(Position.x - OldPosition.x, Position.y - OldPosition.y, Position.z - OldPosition.z) < 10)
-				startCameraEase()
-			resetCameraRotation()
+			if (OldPosition == null || getLength(Position.x - OldPosition.x, Position.y - OldPosition.y, Position.z - OldPosition.z) < 10) {
+				startCameraEase();
+			}
+			resetCameraRotation();
 		}
 		let [mouseSpeedX, mouseSpeedY] = GetMouseSpeed();
 		let [mouseSensitivityX, mouseSensitivityY] = GetMouseSensitivity();
@@ -485,27 +526,31 @@ function update() {
 		mouseSpeedY = mouseSpeedY * mouseSensitivityY * 2;
 		if (mouseSpeedX == 0 && mouseSpeedY == 0) {
 			processReturnToRestRotation();
-		}
-		else {
+		} else {
 			cameraRotZ = cameraRotZ - mouseSpeedX;
 			cameraRotY = cameraRotY - mouseSpeedY;
 			cancelReturnToRestRotation();
 		}
+		// IMPORTANT: Keeps the camera from going straight up or down. Without these limits, it can flip over or end up under the
+		// ground.
 		cameraRotY = Math.max(cameraRotY, -Math.PI / 2 + 0.01);
-		if (GetEntityType(target) != ENTITYTYPE_PED)
-			cameraRotY = Math.min(cameraRotY, Math.PI / 8.5);//2019 Lucas was here!
-		else
+		if (GetEntityType(target) != ENTITYTYPE_PED) {
+			cameraRotY = Math.min(cameraRotY, Math.PI / 8.5);
+		// 2019 Lucas was here!
+		} else {
 			cameraRotY = Math.min(cameraRotY, Math.PI / 4);
+		}
 		let camera = GetCamera();
 		let targetMatrix = GetPlaceableMatrix(target);
 		let [distance, zIncrease, offsetX, offsetY, offsetZ] = getCameraOffsetInfo(target);
 		let offsetTranslationMatrix = createTranslationMatrix(offsetX, offsetY, offsetZ);
 		targetMatrix = createMultipliedMatrix(offsetTranslationMatrix, targetMatrix);
 		let targetPosX, targetPosY, targetPosZ;
-		if (isRelativeToTarget(target))
+		if (isRelativeToTarget(target)) {
 			[targetPosX, targetPosY, targetPosZ] = [0, 0, 0];
-		else
+		} else {
 			[targetPosX, targetPosY, targetPosZ] = [targetMatrix.m41, targetMatrix.m42, targetMatrix.m43];
+		}
 		let distanceTranslationMatrix = createTranslationMatrix(0, -distance, 0);
 		targetPosZ = targetPosZ + zIncrease;
 		let targetTranslationMatrix = createTranslationMatrix(targetPosX, targetPosY, targetPosZ);
@@ -531,11 +576,29 @@ function update() {
 			let checkSeeThroughStuff = false;
 			let ignoreSomeObjectsForCamera = true;
 			let collisionsEnabled = AreEntityCollisionsEnabled(target);
-			if (collisionsEnabled)
+			if (collisionsEnabled) {
+				// IMPORTANT: Turned off so the check below doesn't hit the player's own ped or car, and turned back on right after it.
+				// Without this, the camera is stuck right up against them.
 				SetEntityCollisionsEnabled(target, false);
-			let [positionX, positionY, positionZ, normalX, normalY, normalZ, targetEntity] = ProcessLineOfSight(startX, startY, startZ, endX, endY, endZ, checkBuildings, checkVehicles, checkPeds, checkObjects, checkDummies, checkSeeThroughStuff, ignoreSomeObjectsForCamera);
-			if (collisionsEnabled)
+			}
+			let [positionX, positionY, positionZ, normalX, normalY, normalZ, targetEntity] = ProcessLineOfSight(
+				startX,
+				startY,
+				startZ,
+				endX,
+				endY,
+				endZ,
+				checkBuildings,
+				checkVehicles,
+				checkPeds,
+				checkObjects,
+				checkDummies,
+				checkSeeThroughStuff,
+				ignoreSomeObjectsForCamera
+			);
+			if (collisionsEnabled) {
 				SetEntityCollisionsEnabled(target, true);
+			}
 			if (positionX != null) {
 				//2019 Lucas was here!
 				let Distance = 0.3;
@@ -548,8 +611,9 @@ function update() {
 				cameraMatrix.m43 = positionZ;
 			}
 		}
-		if (isCameraEasing())
+		if (isCameraEasing()) {
 			cameraMatrix = applyCameraEase(cameraMatrix);
+		}
 		SetPlaceableMatrix(camera, cameraMatrix);
 		UpdateCamera(camera);
 	}

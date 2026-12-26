@@ -28,6 +28,8 @@ let defaultRandomNames = [
 bindEventHandler("OnResourceStart", thisResource, (event, resource) => {
 	console.warn("Using the v-servernames resource will get your server blocked from the list.");
 	console.warn("Shutting down the v-servernames resource ...");
+	// IMPORTANT: This resource turns itself off on purpose, because changing the server's name all the time gets it blocked from the
+	// server list. Nothing below this runs. Removing these lines turns the name changing back on.
 	thisResource.stop();
 	return false;
 
@@ -77,6 +79,7 @@ bindEventHandler("OnResourceStop", thisResource, (event, resource) => {
 		clearInterval(nameTimer);
 	}
 
+	// IMPORTANT: Puts the server's own name back. Without this, it keeps the last random name after the resource stops.
 	server.name = serverName;
 	collectAllGarbage();
 });

@@ -18,13 +18,15 @@ const V_GAME_MAFIA_ONE_DE = 13;
 // ----------------------------------------------------------------------------
 
 addNetworkHandler("v.colour", () => {
-    if(game.game != V_GAME_GTA_IV) {
-        return false;
-    }
-    
-    getClients().forEach((client) => {
-        client.player.setNametag(client.name, Number(client.getData("v.colour")) || COLOUR_WHITE);
-    });
+	// IMPORTANT: Only GTA IV has setNametag. The other games read v.colour in v-nametags instead. Without this check, this fails on
+	// them.
+	if (game.game != V_GAME_GTA_IV) {
+		return false;
+	}
+
+	getClients().forEach((client) => {
+		client.player.setNametag(client.name, Number(client.getData("v.colour")) || COLOUR_WHITE);
+	});
 });
 
 // ----------------------------------------------------------------------------

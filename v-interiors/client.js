@@ -29,7 +29,11 @@ bindEventHandler("OnResourceStart", thisResource, function (event, resource) {
 
 let entryPointCheckInterval = 50; // ms between checks for being at an entry point. Some have a range of only 0.5, so keep it short
 
-let currentEntryPoint = 0
+// IMPORTANT: The index of the entry point being used, or -1 for none. It starts at 0 and is reset to -1 by the first check that
+// finds the player away from it. No entry point can be used until then.
+let currentEntryPoint = 0;
+// IMPORTANT: Indexed by game ID, so the two "false" lines at the start hold the places of game 0 and GTA III. Removing one moves
+// Vice City's list to the wrong game.
 let entryPoints = [
 	false,
 	false,
@@ -67,8 +71,6 @@ let entryPoints = [
 	],
 ];
 
-
-
 // ----------------------------------------------------------------------------
 
 setInterval(function () {
@@ -83,6 +85,8 @@ setInterval(function () {
 	let playerPosition = localPlayer.position;
 
 	if (currentEntryPoint >= 0) {
+		// IMPORTANT: The player has to get 2 units further away than the entry range before any entry point works again. Without this,
+		// they arrive inside the range of the other side and are sent back and forth forever.
 		if (playerPosition.distance(entryPoints[game.game][currentEntryPoint][1]) >= entryPoints[game.game][currentEntryPoint][2] + 2) {
 			if (entryPoints[game.game][currentEntryPoint][5] != false) {
 				if (playerPosition.distance(entryPoints[game.game][currentEntryPoint][5]) >= entryPoints[game.game][currentEntryPoint][2] + 2) {
@@ -106,6 +110,8 @@ setInterval(function () {
 				if (entryPoints[game.game][i][5] == false) {
 					// No second position, just fade and set interior
 					if (game.cameraInterior == entryPoints[game.game][i][3]) {
+						// IMPORTANT: Freezes and protects the player during the fade. switchInteriorAndFadeIn undoes both. Without this,
+						// they can walk away or be killed while the screen is black.
 						game.setPlayerControl(false);
 						localPlayer.invincible = true;
 						game.fadeCamera(false, 0.5, toColour(0, 0, 0, 255));
@@ -162,6 +168,8 @@ function switchInteriorAndFadeIn(interiorID, position = false, heading = false) 
 		localPlayer.heading = heading;
 	}
 
+	// IMPORTANT: These three undo what was done before the fade. Without them, the player is left with a black screen, no controls,
+	// or invincibility.
 	game.fadeCamera(true, 0.5, toColour(0, 0, 0, 255));
 	game.setPlayerControl(true);
 	localPlayer.invincible = false;

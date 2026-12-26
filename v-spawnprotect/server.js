@@ -9,6 +9,8 @@ let configNetworkEventName = "v.spawnprotect.config"; // Network event used to s
 // ----------------------------------------------------------------------------
 
 bindEventHandler("OnResourceStart", thisResource, (event, resource) => {
+	// IMPORTANT: Stops the resource from starting when config.json has a mistake in it. Without this, it runs without a config and
+	// clients never get one.
 	if (!loadConfig()) {
 		event.preventDefault();
 		return false;
@@ -25,6 +27,8 @@ addNetworkHandler(configNetworkEventName, (client) => {
 // ----------------------------------------------------------------------------
 
 function sendConfigToClient(client) {
+	// IMPORTANT: A client can ask before the config is loaded. Without this check, it's sent the text "null" and reports a config
+	// error.
 	if (scriptConfig == null) {
 		return false;
 	}
@@ -73,6 +77,8 @@ function fixMissingConfigStuff(checkOldConfig = true) {
 	}
 
 	let newConfig = JSON.stringify(scriptConfig, null, '\t');
+	// IMPORTANT: Only writes the file when something was added. Without this check, config.json is written on every start, even when
+	// nothing changed.
 	if (oldConfig != newConfig || !checkOldConfig) {
 		console.log(`[${thisResource.name}] Fixed missing config stuff`);
 		saveConfig();

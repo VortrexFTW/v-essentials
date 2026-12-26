@@ -23,20 +23,20 @@ let configNetworkEventName = "v.spawnprotect.config"; // Network event used to g
 // ----------------------------------------------------------------------------
 
 let gameIdentifiers = [
-    "invalid",
-    "gta:iii",
-    "gta:vc",
-    "gta:sa",
-    "invalid",
-    "gta:iv",
-    "gta:eflc",
-    "invalid",
-    "invalid",
-    "invalid",
-    "mafia:one",
-    "mafia:two",
-    "mafia:three",
-    "mafia:one_de",
+	"invalid",
+	"gta:iii",
+	"gta:vc",
+	"gta:sa",
+	"invalid",
+	"gta:iv",
+	"gta:eflc",
+	"invalid",
+	"invalid",
+	"invalid",
+	"mafia:one",
+	"mafia:two",
+	"mafia:three",
+	"mafia:one_de",
 ];
 
 // ----------------------------------------------------------------------------
@@ -51,27 +51,28 @@ let spawnProtectionMessageColour = COLOUR_ORANGE;
 // ----------------------------------------------------------------------------
 
 bindEventHandler("OnResourceStart", thisResource, (event, resource) => {
-    exportFunction("isPlayerInSpawnProtectionArea", isPlayerInSpawnProtectionArea);
-    exportFunction("canSpawnVehiclesInProtectedArea", canSpawnVehiclesInProtectedArea);
-    spawnProtectionMessageFont = lucasFont.createDefaultFont(14.0, "Roboto", "Light");
+	exportFunction("isPlayerInSpawnProtectionArea", isPlayerInSpawnProtectionArea);
+	exportFunction("canSpawnVehiclesInProtectedArea", canSpawnVehiclesInProtectedArea);
+	spawnProtectionMessageFont = lucasFont.createDefaultFont(14.0, "Roboto", "Light");
 });
 
 // ----------------------------------------------------------------------------
 
 bindEventHandler("OnResourceReady", thisResource, (event, resource) => {
-    triggerNetworkEvent(configNetworkEventName);
+	// IMPORTANT: Asks the server for the config. Without this, scriptConfig stays null and there are no protected areas at all.
+	triggerNetworkEvent(configNetworkEventName);
 });
 
 // ----------------------------------------------------------------------------
 
 addNetworkHandler(configNetworkEventName, (configText) => {
-    scriptConfig = JSON.parse(configText);
-    if (scriptConfig == null) {
-        console.error(`[${thisResource.name}] Could not parse config received from server`);
-        return false;
-    }
+	scriptConfig = JSON.parse(configText);
+	if (scriptConfig == null) {
+		console.error(`[${thisResource.name}] Could not parse config received from server`);
+		return false;
+	}
 
-    fixMissingConfigStuff();
+	fixMissingConfigStuff();
 });
 
 // ----------------------------------------------------------------------------
@@ -80,110 +81,128 @@ let spawnProtected = null;
 let inSpawnProtectionArea = false; // Updated every spawnProtectionCheckInterval
 
 addEventHandler("OnDrawnHUD", function (event, deltaTime) {
-    if (inSpawnProtectionArea) {
-        if (scriptConfig.showSpawnProtectionMessage == true) {
-            if (spawnProtectionMessageFont != null) {
-                spawnProtectionMessageFont.render(spawnProtectionMessageText, [0, game.height - 30], game.width, 0.5, 0.0, spawnProtectionMessageFont.size, spawnProtectionMessageColour, true, true, false, true);
-            }
-        }
-    }
+	if (inSpawnProtectionArea) {
+		if (scriptConfig.showSpawnProtectionMessage == true) {
+			if (spawnProtectionMessageFont != null) {
+				spawnProtectionMessageFont.render(
+					spawnProtectionMessageText,
+					[0, game.height - 30],
+					game.width,
+					0.5,
+					0.0,
+					spawnProtectionMessageFont.size,
+					spawnProtectionMessageColour,
+					true,
+					true,
+					false,
+					true
+				);
+			}
+		}
+	}
 });
 
 // ----------------------------------------------------------------------------
 
 setInterval(function () {
-    let state = isPlayerInSpawnProtectionArea();
-    inSpawnProtectionArea = state;
+	let state = isPlayerInSpawnProtectionArea();
+	inSpawnProtectionArea = state;
 
-    if (localPlayer == null || spawnProtected === state) {
-        return;
-    }
+	// IMPORTANT: Only changes the protection when the player enters or leaves an area. Without this check, it's set 10 times a second
+	// and overrides any other script that makes the player invincible.
+	if (localPlayer == null || spawnProtected === state) {
+		return;
+	}
 
-    if (typeof natives != "undefined") {
-        natives.setCharProofs(localPlayer, state, state, state, state, state);
-    } else if (game.game == V_GAME_MAFIA_TWO) {
-        localPlayer.invulnerable = state;
-    } else {
-        return;
-    }
+	if (typeof natives != "undefined") {
+		natives.setCharProofs(localPlayer, state, state, state, state, state);
+	} else if (game.game == V_GAME_MAFIA_TWO) {
+		localPlayer.invulnerable = state;
+	} else {
+		// NOTE: Other games don't get any protection here, only the message. Other resources can still use the exported functions to
+		// block damage or vehicles.
+		return;
+	}
 
-    spawnProtected = state;
+	spawnProtected = state;
 }, spawnProtectionCheckInterval);
 
 // ----------------------------------------------------------------------------
 
 function isPlayerInSpawnProtectionArea() {
-    if (scriptConfig == null) {
-        return false;
-    }
+	if (scriptConfig == null) {
+		return false;
+	}
 
-    if (localPlayer == null) {
-        return false;
-    }
+	if (localPlayer == null) {
+		return false;
+	}
 
-    let playerPosition = localPlayer.position;
-    for (let i in scriptConfig.spawnProtectionAreas) {
-        if (doesGameMatch(scriptConfig.spawnProtectionAreas[i][0], game.game)) {
-            let areaPosition = scriptConfig.spawnProtectionAreas[i][1];
-            if (Array.isArray(areaPosition)) {
-                areaPosition = new Vec3(areaPosition[0], areaPosition[1], areaPosition[2]);
-            }
+	let playerPosition = localPlayer.position;
+	for (let i in scriptConfig.spawnProtectionAreas) {
+		if (doesGameMatch(scriptConfig.spawnProtectionAreas[i][0], game.game)) {
+			let areaPosition = scriptConfig.spawnProtectionAreas[i][1];
+			// IMPORTANT: The config is sent as JSON, which turns positions into plain arrays. Without this, distance() below doesn't
+			// get a Vec3 and fails.
+			if (Array.isArray(areaPosition)) {
+				areaPosition = new Vec3(areaPosition[0], areaPosition[1], areaPosition[2]);
+			}
 
-            if (playerPosition.distance(areaPosition) <= scriptConfig.spawnProtectionAreas[i][2]) {
-                if (game.game == V_GAME_GTA_IV) {
-                    if (scriptConfig.spawnProtectionAreas[i][3] == game.ivGamemode) {
-                        return true;
-                    }
-                } else {
-                    return true;
-                }
-            }
-        }
-    }
+			if (playerPosition.distance(areaPosition) <= scriptConfig.spawnProtectionAreas[i][2]) {
+				if (game.game == V_GAME_GTA_IV) {
+					if (scriptConfig.spawnProtectionAreas[i][3] == game.ivGamemode) {
+						return true;
+					}
+				} else {
+					return true;
+				}
+			}
+		}
+	}
 
-    return false;
+	return false;
 }
 
 // ----------------------------------------------------------------------------
 
 function canSpawnVehiclesInProtectedArea() {
-    if (scriptConfig == null) {
-        return false;
-    }
+	if (scriptConfig == null) {
+		return false;
+	}
 
-    return scriptConfig.canSpawnVehiclesInProtectedArea;
+	return scriptConfig.canSpawnVehiclesInProtectedArea;
 }
 
 // ----------------------------------------------------------------------------
 
 function fixMissingConfigStuff() {
-    if (typeof scriptConfig.spawnProtectionAreas == "undefined") {
-        scriptConfig.spawnProtectionAreas = [];
-    }
+	if (typeof scriptConfig.spawnProtectionAreas == "undefined") {
+		scriptConfig.spawnProtectionAreas = [];
+	}
 
-    if (typeof scriptConfig.canSpawnVehiclesInProtectedArea == "undefined") {
-        scriptConfig.canSpawnVehiclesInProtectedArea = false;
-    }
+	if (typeof scriptConfig.canSpawnVehiclesInProtectedArea == "undefined") {
+		scriptConfig.canSpawnVehiclesInProtectedArea = false;
+	}
 
-    if (typeof scriptConfig.showSpawnProtectionMessage == "undefined") {
-        scriptConfig.showSpawnProtectionMessage = true;
-    }
+	if (typeof scriptConfig.showSpawnProtectionMessage == "undefined") {
+		scriptConfig.showSpawnProtectionMessage = true;
+	}
 }
 
 // ----------------------------------------------------------------------------
 
 function doesGameMatch(game1, game2) {
-    let gameId = -1;
-    if (isNaN(game1)) {
-        gameId = gameIdentifiers.indexOf(game1.toLowerCase());
-    } else {
-        gameId = game1;
-    }
+	let gameId = -1;
+	if (isNaN(game1)) {
+		gameId = gameIdentifiers.indexOf(game1.toLowerCase());
+	} else {
+		gameId = game1;
+	}
 
-    if (gameId == game2) {
-        return true;
-    }
-    return false;
+	if (gameId == game2) {
+		return true;
+	}
+	return false;
 }
 
 // ----------------------------------------------------------------------------

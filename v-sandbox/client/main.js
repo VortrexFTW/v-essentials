@@ -21,6 +21,8 @@ addCommandHandler("clear", function (cmdName, params, client) {
 // ----------------------------------------------------------------------------
 
 function outputSandboxMessage(messageText) {
+	// IMPORTANT: The sandbox also works in singleplayer, where there's no server to pass the message on. Without this check, no
+	// messages are shown there.
 	if (isConnected) {
 		console.log(`[${thisResource.name}] ${localClient.name} ${messageText}`);
 		triggerNetworkEvent("sb.msg", messageText);

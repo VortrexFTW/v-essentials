@@ -52,6 +52,8 @@ bindEventHandler("OnResourceStart", thisResource, function (event, resource) {
 	console.log(`[${thisResource.name}] Resource started: ${thisResource.name}`);
 
 	if (isConnected) {
+		// IMPORTANT: Started and ready can happen in either order, so both handlers ask for the start time and check for the other
+		// one. The start time is needed before any sound can play. If it's never requested, all audio stays silent.
 		if (startTime == 0 && thisResource.isReady) {
 			triggerNetworkEvent("v.audio.startTime");
 		}
@@ -102,6 +104,8 @@ addEventHandler("OnResourceStart", function (event, resource) {
 
 // ===========================================================================
 
+// IMPORTANT: Stops every sound this resource started. Without this, sounds keep playing after a restart with nothing left to control
+// them.
 bindEventHandler("OnResourceStop", thisResource, function (event, resource) {
 	getElementsByType(ELEMENT_ELEMENT).forEach((element) => {
 		audioChannels.forEach(channel => stopElementAudio(element, channel));
@@ -110,6 +114,8 @@ bindEventHandler("OnResourceStop", thisResource, function (event, resource) {
 
 // ===========================================================================
 
+// IMPORTANT: Stops the sound when its element leaves this player's range. Without this, the sound keeps playing at its last volume
+// for an element that's gone.
 addEventHandler("OnElementStreamOut", function (event, element) {
 	audioChannels.forEach(channel => stopElementAudio(element, channel));
 });
@@ -132,7 +138,8 @@ setInterval(function () {
 	}
 
 	// An element whose audio data was removed stays in the list until its sound is stopped
-	audioElements = getElementsByType(ELEMENT_ENTITY).filter(element => audioChannels.some(channel => element.getData(channel) != null || element.getData(`${channel}.url`) != null));
+	audioElements = getElementsByType(ELEMENT_ENTITY).filter(element => audioChannels.some(channel => element.getData(channel) != null
+		|| element.getData(`${channel}.url`) != null));
 }, audioScanInterval);
 
 // ===========================================================================
@@ -149,6 +156,8 @@ setInterval(function () {
 		}
 
 		audioChannels.forEach(channel => {
+			// IMPORTANT: One element that isn't spawned would otherwise throw and end the loop. Without the try/catch, every element
+			// after it gets no volume update.
 			try {
 				updateAudioSounds(element, channel);
 			} catch (error) {
@@ -164,7 +173,7 @@ function getLocalPlayerPosition() {
 	// In Mafia 1, ped position is bugged if they're in a vehicle
 	// So we use the vehicle position instead
 
-	if(localPlayer == null) {
+	if (localPlayer == null) {
 		return false;
 	}
 
@@ -211,6 +220,8 @@ function setElementAudio(element, url, loop = true, channel = "v.audio") {
 		return false;
 	}
 
+	// IMPORTANT: Stops the old sound before a new one replaces it. Without this, the old sound object is lost and can't be stopped,
+	// so both play over each other.
 	if (element.getData(`${channel}.obj`) != null) {
 		console.log(`[${thisResource.name}] Stopping existing audio for element ${element.id} before setting new audio.`);
 		stopElementAudio(element, channel);
@@ -221,7 +232,7 @@ function setElementAudio(element, url, loop = true, channel = "v.audio") {
 		return false;
 	}
 
-	let extraContentResource = null
+	let extraContentResource = null;
 	let soundFile = null;
 	if (url.toLowerCase().indexOf("http://") == -1 && url.toLowerCase().indexOf("https://") == -1) {
 		extraContentResource = getResources()
@@ -229,7 +240,6 @@ function setElementAudio(element, url, loop = true, channel = "v.audio") {
 			.filter(resource => resource.isStarted == true && resource.isReady == true && typeof resource.exports.isCustomContentResource != "undefined")
 			.filter(resource => typeof resource.exports.getCustomSound != "undefined")
 			.find(resource => resource.exports.doesCustomSoundExist(url) != false);
-
 
 		if (extraContentResource != undefined) {
 			soundFile = extraContentResource.exports.getCustomSound(url);
@@ -240,6 +250,7 @@ function setElementAudio(element, url, loop = true, channel = "v.audio") {
 	}
 
 	if (soundFile == null) {
+		// IMPORTANT: Each bad URL is only logged once. This runs many times a second, so without this check the console is flooded.
 		if (!errorURL.includes(url)) {
 			console.error(`[${thisResource.name}] Could not get audio file for URL: ${url}`);
 			errorURL.push(url);
@@ -249,6 +260,8 @@ function setElementAudio(element, url, loop = true, channel = "v.audio") {
 
 	element.setData(`${channel}.obj`, soundFile);
 	element.setData(`${channel}.url`, url);
+	// IMPORTANT: Starts silent until updateAudioSounds works out the distance. Without this, every new sound starts with a loud
+	// burst, however far away it is.
 	soundFile.volume = 0;
 
 	if (isInternetAudio == false && loop) {
@@ -263,6 +276,8 @@ function setElementAudio(element, url, loop = true, channel = "v.audio") {
 		}
 
 		if (fileLength != 0) {
+			// IMPORTANT: Works out how far into the sound everyone should be from the server's start time. Without this, each player
+			// hears the same radio station at a different point.
 			let position = (new Date().getTime() / 1000 - startTime) % fileLength;
 			console.log(`[${thisResource.name}] Setting audio seek position for element ${element.id} to ${position}/${fileLength}`);
 			soundFile.position = position;
@@ -292,6 +307,8 @@ function updateAudioSounds(element, channel = "v.audio") {
 	}
 
 	// New sound, or the URL on this element changed (e.g. next dispatch message)
+	// IMPORTANT: Only starts a sound when it's new or its URL changed. Without this check, it restarts on every update and never gets
+	// past the first few milliseconds.
 	if (element.getData(`${channel}.url`) != audioData[0]) {
 		if (!setElementAudio(element, audioData[0], audioData.length > 2 ? audioData[2] != false : true, channel)) {
 			return false;

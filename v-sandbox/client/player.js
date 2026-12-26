@@ -183,10 +183,10 @@ addCommandHandler("lookatveh", function (cmdName, params) {
 	if (isConnected) {
 		triggerNetworkEvent("sb.p.lookat", vehicles[0].position);
 	} else {
-		t
+		t;
 		localPlayer.lookAt(vehicles[0].position);
 	}
-	
+
 	return true;
 });
 
@@ -344,14 +344,14 @@ function giveWeaponCommand(cmdName, params) {
 		return false;
 	}
 
-	if(thisGame == V_GAME_MAFIA_ONE) {
+	if (thisGame == V_GAME_MAFIA_ONE) {
 		localPlayer.giveWeapon(weapon.id, weapon.clipAmmo, 99999, true);
-	} else if(thisGame == V_GAME_MAFIA_TWO) {
+	} else if (thisGame == V_GAME_MAFIA_TWO) {
 		localPlayer.giveWeapon(weapon.id, 99999);
 	} else {
 		localPlayer.giveWeapon(weapon.id, 99999, true);
 	}
-	
+
 	let outputText = `has been given a ${weapon.name} (using /gun)`;
 	outputSandboxMessage(outputText);
 	return true;
@@ -478,7 +478,6 @@ addCommandHandler("collisions", function (cmdName, params) {
 		localPlayer.collisionsEnabled = !!collisionState;
 	}
 
-
 	let outputText = `has ${(!!collisionState) ? "enabled" : "disabled"} their player ped's collisions (using /${cmdName.toLowerCase()})`;
 	outputSandboxMessage(outputText);
 });
@@ -505,7 +504,6 @@ addCommandHandler("health", function (cmdName, params) {
 
 	return true;
 });
-
 
 // ----------------------------------------------------------------------------
 
@@ -694,7 +692,6 @@ addCommandHandler("stars", function (cmdName, params) {
 		message("Your wanted level is " + String(localPlayer.wantedLevel), gameAnnounceColour);
 	} else {
 		if (!isNaN(Number(params))) {
-
 			if (Number(params) <= 0) {
 				localPlayer.wantedLevel = 0;
 			} else {
@@ -745,7 +742,6 @@ addCommandHandler("limb", function (cmdName, params) {
 	return true;
 });
 
-
 // ----------------------------------------------------------------------------
 
 addCommandHandler("walkstyle", function (cmdName, params) {
@@ -758,14 +754,14 @@ addCommandHandler("walkstyle", function (cmdName, params) {
 		message(`Your walk style is ${(game.game == V_GAME_GTA_IV) ? natives.getAnimGroupForChar(localPlayer) : localPlayer.walkStyle}`, gameAnnounceColour);
 		return false;
 	}
-	
+
 	if (!isConnected) {
 		// We're NOT connected to a server, just set the local player's walk style
-		if(game.game <= V_GAME_GTA_SA) {
+		if (game.game <= V_GAME_GTA_SA) {
 			localPlayer.walkStyle = Number(params);
-		} else if(game.game == V_GAME_GTA_IV) {
+		} else if (game.game == V_GAME_GTA_IV) {
 			natives.requestAnims(params);
-			if(natives.hasAnimsLoaded(params)) {
+			if (natives.hasAnimsLoaded(params)) {
 				natives.setAnimGroupForChar(ped, params);
 			}
 		}
@@ -833,7 +829,7 @@ addCommandHandler("helmet", function (cmdName, params) {
 	if (!!helmetState) {
 		outputText = `put on their helmet (using /helmet)`;
 	} else {
-		t
+		t;
 		outputText = `took off their helmet (using /helmet)`;
 	}
 	outputSandboxMessage(outputText);
@@ -1130,6 +1126,7 @@ addCommandHandler("singleplayer", function (cmdName, params) {
 // ----------------------------------------------------------------------------
 
 setInterval(function () {
+	// IMPORTANT: Sends this player's position to the server for /goto. Without it, /goto says the player isn't spawned.
 	if (localPlayer != null) {
 		if (isConnected) {
 			triggerNetworkEvent("v.ivplr", localPlayer.position, localPlayer.heading);
@@ -1141,9 +1138,11 @@ setInterval(function () {
 
 addNetworkHandler("sb.warpInVehicle", function(vehicleId, seat) {
 	let vehicle = getElementFromId(vehicleId);
-	if(vehicle != null) {
+	if (vehicle != null) {
 		localPlayer.warpIntoVehicle(vehicleId, seat);
 	} else {
+		// IMPORTANT: The vehicle may not have reached this client yet, so its ID is kept until it streams in below. Without this, the
+		// player isn't put in cars that have just been spawned.
 		warpIntoVehicle = vehicleId;
 	}
 });
@@ -1151,12 +1150,13 @@ addNetworkHandler("sb.warpInVehicle", function(vehicleId, seat) {
 // ----------------------------------------------------------------------------
 
 addEventHandler("OnElementStreamIn", function(event, element) {
-	if(element.type == ELEMENT_VEHICLE) {
-		if(warpIntoVehicle == element.id) {
-			if(localPlayer.vehicle != element) {
+	if (element.type == ELEMENT_VEHICLE) {
+		if (warpIntoVehicle == element.id) {
+			if (localPlayer.vehicle != element) {
 				localPlayer.warpIntoVehicle(element, 0);
 			}
 
+			// IMPORTANT: Without this reset, the player is pulled into the same car every time it streams in again.
 			warpIntoVehicle = -1;
 		}
 	}
@@ -1306,6 +1306,8 @@ addCommandHandler("hud_night", function (cmdName, params) {
 // ----------------------------------------------------------------------------
 
 addNetworkHandler("sb.hud.item", function (items, state) {
+	// IMPORTANT: This throws when the HUD isn't loaded yet (while a map loads, for example). Without the try/catch, that ends in a
+	// script error.
 	try {
 		game.hud.setItemVisible(items, state);
 	} catch (error) {

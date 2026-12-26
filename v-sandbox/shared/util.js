@@ -18,6 +18,8 @@ const V_GAME_MAFIA_ONE_DE = 13;
 // ----------------------------------------------------------------------------
 
 // DONT TOUCH THIS
+// IMPORTANT: This file runs on both the server and the clients, and the game ID comes from a different place on each. Without this,
+// every list lookup below fails on one of the two sides.
 let thisGame = (typeof server == "undefined") ? game.game : server.game;
 let isServer = (typeof server == "undefined") ? false : true;
 
@@ -27,6 +29,8 @@ let isServer = (typeof server == "undefined") ? false : true;
 if (!isServer) {
 	// The engine forces strict mode context-wide, so a Function body's "this" is undefined; global code's isn't
 	let globalObject = (0, eval)("this");
+	// IMPORTANT: Only added when the game doesn't have the function itself. Without this check, the built-in versions on the GTA
+	// games are replaced.
 	if (typeof getPeds == "undefined") {
 		globalObject.getPeds = function () { return getElementsByType(ELEMENT_PED); };
 	}
@@ -172,10 +176,10 @@ let gameLocations = [
 		["North Point Mall", [486.50, 1124.89, 16.348], 1.610, null],
 		["Ocean View Hotel", [238.14, -1280.48, 11.071], 1.282, null],
 		["Ocean Beach Fuel Station", [63.32, -1074.50, 10.006], 0.102, null],
-		["Ken Rosenberg's Office", [115.48, -823.76, 10.463], -2.221, null]
+		["Ken Rosenberg's Office", [115.48, -823.76, 10.463], -2.221, null],
 
 		// Bar, Restaurants and Food
-		["Little Havana Donut Shop", [-856.28, -649.32, 11.047], 1.700, null],
+			["Little Havana Donut Shop", [-856.28, -649.32, 11.047], 1.700, null],
 		["Robina's Cafe", [-1170.36, -604.25, 11.640], -2.973, null],
 		["Biker Bar", [-601.72, 654.60, 11.073], -1.463, null],
 
@@ -185,10 +189,10 @@ let gameLocations = [
 
 		// Tool Shops
 		["Little Havana Tool Shop", [-969.01, -684.27, 11.456], -2.994, null],
-		["Washington Beach Tool Shop", [197.83, -486.04, 11.127], 0.000, null]
+		["Washington Beach Tool Shop", [197.83, -486.04, 11.127], 0.000, null],
 
 		// Gunshops
-		["Ocean Beach Ammunation", [-53.41, -1482.25, 10.293], 1.441, null],
+			["Ocean Beach Ammunation", [-53.41, -1482.25, 10.293], 1.441, null],
 
 		// Pay-n-sprays
 		["Ocean Beach Pay-n-spray", [-18.51, -1256.76, 10.463], -1.556, null]
@@ -239,10 +243,10 @@ let gameLocations = [
 		// Sex Shops
 		["El Corona Sex Shop", [1944.994873, -2116.641113, 13.550632], 1.0, null],
 		["Temple Sex Shop", [1090.181884, -927.265869, 43.182197], 1.0, null],
-		["Market Sex Shop", [1090.181884, -927.265869, 43.182197], 1.0, null]
+		["Market Sex Shop", [1090.181884, -927.265869, 43.182197], 1.0, null],
 
 		// Misc/Other
-		["Grotti Dealership", [540.6011, -1291.2489, 17.2422], 0.0, null],
+			["Grotti Dealership", [540.6011, -1291.2489, 17.2422], 0.0, null],
 		["Santa Maria Beach", [302.994567, -1900.099121, 1.938840], 0.0, null],
 		["Glen Park Bridge", [1968.33, -1195.10, 25.70], 0.0, null],
 		["Los Santos Skate Park", [1865.96, -1380.53, 13.50], 0.0, null],
@@ -427,7 +431,7 @@ let gameAnnounceColours = {
 	[V_GAME_GTA_IV]: COLOUR_SILVER,
 	[V_GAME_MAFIA_ONE]: COLOUR_YELLOW,
 	[V_GAME_MAFIA_TWO]: COLOUR_YELLOW
-}
+};
 
 // ----------------------------------------------------------------------------
 
@@ -2505,7 +2509,7 @@ let vehicles = {
 		//new VehicleType("trautenberg_grande", "Trautenberg Grande"),
 		//new VehicleType("waybar", "waybar"),
 	]
-}
+};
 
 let skins = {
 	/** @type {Array.<SkinType>} */
@@ -4045,7 +4049,7 @@ let skins = {
 		new SkinType("/sds/police_char/m14china_pol", "Police Officer"),
 		new SkinType("/sds/police_char/police_char", "Police Officer"),
 	]
-}
+};
 
 // ----------------------------------------------------------------------------
 
@@ -4239,7 +4243,7 @@ let weapons = {
 		new WeaponType(17, "Kar98k", { clipAmmo: 5 }),
 		new WeaponType(21, "Molotov Cocktail", { hasAmmo: false, isThrown: true }),
 	]
-}
+};
 
 // ----------------------------------------------------------------------------
 
@@ -4837,7 +4841,7 @@ let hospitals = [
 		[-1317.27, 1277.20, 22.370],	// Leftwood
 		[-1538.43, 344.58, 20.943], 	// Acter
 	],
-]
+];
 
 // ----------------------------------------------------------------------------
 
@@ -5099,8 +5103,8 @@ function getPosBehindPos(pos, angle, distance) {
 
 function getPosAbovePos(pos, distance) {
 	return new Vec3(
-		pos.x, 
-		(thisGame == V_GAME_MAFIA_ONE) ? pos.y + distance : pos.y, 
+		pos.x,
+		(thisGame == V_GAME_MAFIA_ONE) ? pos.y + distance : pos.y,
 		(thisGame == V_GAME_MAFIA_ONE) ? pos.z + distance : pos.z
 	);
 }
@@ -5109,8 +5113,8 @@ function getPosAbovePos(pos, distance) {
 
 function getPosBelowPos(pos, distance) {
 	return new Vec3(
-		pos.x, 
-		(thisGame == V_GAME_MAFIA_ONE) ? pos.y - distance : pos.y, 
+		pos.x,
+		(thisGame == V_GAME_MAFIA_ONE) ? pos.y - distance : pos.y,
 		(thisGame == V_GAME_MAFIA_ONE) ? pos.z - distance : pos.z
 	);
 }
@@ -5118,7 +5122,6 @@ function getPosBelowPos(pos, distance) {
 // ----------------------------------------------------------------------------
 
 function getHeadingFromPosToPos(pos1, pos2) {
-
 	let x = pos2.x - pos1.x;
 	let y = pos2.y - pos1.y;
 	let rad = Math.atan2(y, x);
@@ -5172,7 +5175,9 @@ function getClosestVehicle(pos) {
 // ----------------------------------------------------------------------------
 
 function getClosestCivilian(pos) {
-	return getElementsByType(ELEMENT_PED).filter(ped => !ped.isType(ELEMENT_PLAYER)).reduce((i, j) => ((i.position.distance(pos) <= j.position.distance(pos)) ? i : j));
+	return getElementsByType(ELEMENT_PED)
+		.filter(ped => !ped.isType(ELEMENT_PLAYER))
+		.reduce((i, j) => ((i.position.distance(pos) <= j.position.distance(pos)) ? i : j));
 }
 
 // ----------------------------------------------------------------------------
@@ -5202,13 +5207,17 @@ function isParamsInvalid(params) {
 // ----------------------------------------------------------------------------
 
 function getVehicleModelFromParams(params, gameId = thisGame) {
-	let findFromModel = vehicles[gameId].find(veh => (typeof veh.model == "string") ? veh.model.toLowerCase().indexOf(params.toLowerCase()) != -1 : veh.model == Number(params));
-	if(findFromModel != undefined) {
+	// IMPORTANT: Mafia models are file names (text) and GTA models are numbers, so they're compared differently. Without the typeof
+	// check, toLowerCase fails on the GTA models.
+	let findFromModel = vehicles[gameId].find(veh => (typeof veh.model == "string")
+		? veh.model.toLowerCase().indexOf(params.toLowerCase()) != -1
+		: veh.model == Number(params));
+	if (findFromModel != undefined) {
 		return findFromModel;
 	}
-	
+
 	let findFromName = vehicles[gameId].find(veh => veh.name.toLowerCase().indexOf(params.toLowerCase()) != -1);
-	if(findFromName != undefined) {
+	if (findFromName != undefined) {
 		return findFromName;
 	}
 
@@ -5218,13 +5227,15 @@ function getVehicleModelFromParams(params, gameId = thisGame) {
 // ----------------------------------------------------------------------------
 
 function getSkinFromParams(params, gameId = thisGame) {
-	let findFromModel = skins[gameId].find(skin => (typeof skin.model == "string") ? skin.model.toLowerCase().indexOf(params.toLowerCase()) != -1 : skin.model == Number(params));
-	if(findFromModel != undefined) {
+	let findFromModel = skins[gameId].find(skin => (typeof skin.model == "string")
+		? skin.model.toLowerCase().indexOf(params.toLowerCase()) != -1
+		: skin.model == Number(params));
+	if (findFromModel != undefined) {
 		return findFromModel;
 	}
-	
+
 	let findFromName = skins[gameId].find(skin => skin.name.toLowerCase().indexOf(params.toLowerCase()) != -1);
-	if(findFromName != undefined) {
+	if (findFromName != undefined) {
 		return findFromName;
 	}
 
@@ -5235,12 +5246,12 @@ function getSkinFromParams(params, gameId = thisGame) {
 
 function getWeaponFromParams(params, gameId = thisGame) {
 	let findFromId = weapons[gameId].find(weapon => weapon.id == Number(params));
-	if(findFromId != undefined) {
+	if (findFromId != undefined) {
 		return findFromId;
 	}
-	
+
 	let findFromName = weapons[gameId].find(weapon => weapon.name.toLowerCase().indexOf(params.toLowerCase()) != -1);
-	if(findFromName != undefined) {
+	if (findFromName != undefined) {
 		return findFromName;
 	}
 
@@ -5398,7 +5409,7 @@ function replaceEmojiInString(message) {
 // ----------------------------------------------------------------------------
 
 function getClientFromName(name) {
-	return getClients().find(client => client.name.toLowerCase().indexOf(name.toLowerCase()) ) || false;
+	return getClients().find(client => client.name.toLowerCase().indexOf(name.toLowerCase())) || false;
 }
 
 // ----------------------------------------------------------------------------
@@ -5428,6 +5439,8 @@ function getPlayerFromParams(params) {
 // ----------------------------------------------------------------------------
 
 function getClientFromParams(params) {
+	// IMPORTANT: Numbers are taken as player IDs and anything else as a name. A player whose name is only digits can't be found by
+	// name.
 	if (isNaN(params)) {
 		return getClientFromName(params);
 	} else {
@@ -5604,7 +5617,7 @@ function getSpeedFromVelocity(vel) {
 // ----------------------------------------------------------------------------
 
 function getRandom(min, max) {
-	return Math.floor(Math.random() * (parseInt(max) - parseInt(min) + 1)) + parseInt(min)
+	return Math.floor(Math.random() * (parseInt(max) - parseInt(min) + 1)) + parseInt(min);
 }
 
 // ----------------------------------------------------------------------------
@@ -5725,13 +5738,13 @@ function getProperCivilianPossessionText(params = "") {
 // ----------------------------------------------------------------------------
 
 function getOnOffText(bool) {
-	return bool ? "on" : "off"
+	return bool ? "on" : "off";
 }
 
 // ----------------------------------------------------------------------------
 
 function getEnableDisableText(bool) {
-	return bool ? "enabled" : "disabled"
+	return bool ? "enabled" : "disabled";
 }
 
 // ----------------------------------------------------------------------------
@@ -6258,7 +6271,7 @@ let vehicleUpgradeNames = {
 	1191: "Chrome Front Bumper",
 	1192: "Chrome Rear Bumper",
 	1193: "Slamin Rear Bumper"
-}
+};
 
 // ----------------------------------------------------------------------------
 

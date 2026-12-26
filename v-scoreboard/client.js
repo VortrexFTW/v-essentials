@@ -43,6 +43,8 @@ bindEventHandler("OnResourceReady", thisResource, function (event, resource) {
 	if (game.game == V_GAME_GTA_IV) {
 		if (updateGTAIVInfo == null) {
 			updateGTAIVInfo = setInterval(function () {
+				// IMPORTANT: Only sends when something changed. Without this check, every player sends the same values to the server
+				// every few seconds.
 				if (!isConnected || (game.ivEpisode === lastGTAIVEpisode && game.ivGamemode === lastGTAIVGamemode)) {
 					return;
 				}
@@ -59,6 +61,8 @@ bindEventHandler("OnResourceReady", thisResource, function (event, resource) {
 
 addEventHandler("OnDrawnHUD", function (event) {
 	if ((isKeyDown(SDLK_TAB) && game.game < V_GAME_MAFIA_ONE) || (isKeyDown(SDLK_F5) && game.game >= V_GAME_MAFIA_ONE)) {
+		// IMPORTANT: The fonts are only there once the resource is ready. Without this check, holding TAB before that fails on every
+		// frame.
 		if (listFont != null && titleFont != null) {
 			let playersText = `PLAYERS`;
 			let clients = getClients();
@@ -66,7 +70,19 @@ addEventHandler("OnDrawnHUD", function (event) {
 			titleFont.render(playersText, [game.width / 2, scoreboardStart - 85], 0, 0.5, 0.0, titleFont.size, COLOUR_WHITE, false, false, false, true);
 
 			let playerCountText = `${clients.length} connected`;
-			subTitleFont.render(playerCountText, [game.width / 2, scoreboardStart - 55], 0, 0.5, 0.0, subTitleFont.size, COLOUR_WHITE, false, false, false, true);
+			subTitleFont.render(
+				playerCountText,
+				[game.width / 2, scoreboardStart - 55],
+				0,
+				0.5,
+				0.0,
+				subTitleFont.size,
+				COLOUR_WHITE,
+				false,
+				false,
+				false,
+				true
+			);
 
 			let text = "";
 
@@ -86,7 +102,19 @@ addEventHandler("OnDrawnHUD", function (event) {
 
 			for (let i in listColumns) {
 				let columnLeft = Math.round(listLeft + (columnWidth * i));
-				listFont.render(listColumns[i], [columnLeft, scoreboardStart - 30], columnWidth, 0.5, 1.0, listFont.size, COLOUR_WHITE, false, false, false, true);
+				listFont.render(
+					listColumns[i],
+					[columnLeft, scoreboardStart - 30],
+					columnWidth,
+					0.5,
+					1.0,
+					listFont.size,
+					COLOUR_WHITE,
+					false,
+					false,
+					false,
+					true
+				);
 			}
 
 			for (let i in clients) {
@@ -105,17 +133,49 @@ addEventHandler("OnDrawnHUD", function (event) {
 					// Episode
 					text = "Unknown";
 					if (game.game == V_GAME_GTA_IV) {
-						listColumnData = [String(clients[i].index), name, String(clients[i].getData("v.ping")), ivEpisodes[clients[i].getData("v.ivinfo")[0]], ivGamemodes[clients[i].getData("v.ivinfo")[1]]];
+						listColumnData = [
+							String(clients[i].index),
+							name,
+							String(clients[i].getData("v.ping")),
+							// IMPORTANT: v.ivinfo is set by the server after the player's first "v.ivinfo." event. If a player hasn't sent
+							// it yet, this fails and the rest of the list isn't drawn.
+							ivEpisodes[clients[i].getData("v.ivinfo")[0]],
+							ivGamemodes[clients[i].getData("v.ivinfo")[1]],
+						];
 					}
 				}
 
 				for (let j in listColumnData) {
 					let columnLeft = Math.round(listLeft + (columnWidth * j));
-					listFont.render(listColumnData[j], [columnLeft, scoreboardStart + (i * 20)], columnWidth, 0.5, 1.0, listFont.size, colour, false, false, false, true);
+					listFont.render(
+						listColumnData[j],
+						[columnLeft, scoreboardStart + (i * 20)],
+						columnWidth,
+						0.5,
+						1.0,
+						listFont.size,
+						colour,
+						false,
+						false,
+						false,
+						true
+					);
 				}
 
 				if (clients[i].getData("v.afk") == true) {
-					listFont.render("PAUSED", [listLeft + listWidth + 50, scoreboardStart + (i * 20)], columnWidth, 0.5, 1.0, listFont.size, colour, false, false, false, true);
+					listFont.render(
+						"PAUSED",
+						[listLeft + listWidth + 50, scoreboardStart + (i * 20)],
+						columnWidth,
+						0.5,
+						1.0,
+						listFont.size,
+						colour,
+						false,
+						false,
+						false,
+						true
+					);
 				}
 			}
 		}
@@ -124,11 +184,13 @@ addEventHandler("OnDrawnHUD", function (event) {
 
 // ----------------------------------------------------------------------------
 
+// IMPORTANT: The order of this list and ivGamemodes matches the game's own numbers. Moving or removing a line shows the wrong names
+// after it.
 let ivEpisodes = [
 	"IV",
 	"TLAD",
 	"TBoGT",
-]
+];
 
 // ----------------------------------------------------------------------------
 

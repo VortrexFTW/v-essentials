@@ -56,7 +56,7 @@ class WeatherData {
 
 		this.weatherAPICodes = (typeof data.weatherAPICodes != "undefined") ? data.weatherAPICodes : [];
 	}
-};
+}
 
 // ===========================================================================
 
@@ -163,6 +163,8 @@ bindEventHandler("OnResourceStart", thisResource, function (event, resource) {
 		if (scriptConfig == null) {
 			console.error(`[${thisResource.name}] Could not parse ${configFileName}. Resource stopping ...`);
 			event.preventDefault();
+			// IMPORTANT: Stops here when config.json has a mistake in it. Without this, the code below fails on the missing config. The
+			// file isn't overwritten, so it can still be fixed.
 			return false;
 		}
 	}
@@ -253,6 +255,8 @@ bindEventHandler("OnResourceStart", thisResource, function (event, resource) {
 		}
 
 		updateClientMafiaWeather(null);
+		// IMPORTANT: Mafia 1 has no server weather, so it stops here. Without this, updateWeather below fails, since there's no
+		// weather list for it.
 		return;
 	}
 
@@ -275,6 +279,7 @@ bindEventHandler("OnResourceStart", thisResource, function (event, resource) {
 // ===========================================================================
 
 function updateWeather() {
+	// IMPORTANT: Without this check, the online weather service is used even when it's turned off in the config.
 	if (scriptConfig.useRealWorldWeather !== true) {
 		let gtaWeatherData = weather[server.game].find(w => w.name.toLowerCase().includes(scriptConfig.weatherOnStartup.toLowerCase()));
 		if (typeof gtaWeatherData == "undefined") {
@@ -294,6 +299,8 @@ function updateWeather() {
 			data = String.fromCharCode.apply(null, new Uint8Array(data));
 			data = JSON.parse(data);
 
+			// IMPORTANT: The service sends an error instead of the weather when the API key or location is wrong. Without this check,
+			// the code below fails on every update.
 			if (typeof data.current == "undefined") {
 				console.error(`[${thisResource.name}] Current weather data is undefined. Resource stopping ...`);
 				thisResource.stop();
@@ -301,6 +308,7 @@ function updateWeather() {
 			}
 
 			let gtaWeatherData = weather[server.game].find(w => w.weatherAPICodes.includes(data.current.condition.code));
+			// IMPORTANT: Not every real weather type has a match in the game. Without this check, forceWeather fails for those.
 			if (typeof gtaWeatherData == "undefined") {
 				console.error(`[${thisResource.name}] No GTA weather data found for API code: ${data.current.condition.code}. Weather not updated (existing in-game weather will remain).`);
 				return false;
@@ -338,6 +346,8 @@ function updateClientMafiaTwoWeather(client) {
 
 // ===========================================================================
 
+// IMPORTANT: Sends the current weather and snow to new players. Without this, they only see the next change, not what everyone else
+// already has.
 addEventHandler("OnPlayerJoined", (event, client) => {
 	if (server.game == V_GAME_MAFIA_ONE) {
 		updateClientMafiaWeather(client);
@@ -477,7 +487,11 @@ addCommandHandler("weatherparams", (command, params, client) => {
 		return true;
 	}
 
-	messageClient(`Weather params: ${setParams.map(p => `${p.name}=${formatMafiaWeatherParamValue(p, mafiaWeatherParams[p.id])}`).join(", ")}`, client, COLOUR_YELLOW);
+	messageClient(
+		`Weather params: ${setParams.map(p => `${p.name}=${formatMafiaWeatherParamValue(p, mafiaWeatherParams[p.id])}`).join(", ")}`,
+		client,
+		COLOUR_YELLOW
+	);
 });
 
 // ===========================================================================
@@ -504,7 +518,9 @@ addCommandHandler("snow", (command, params, client) => {
 		return false;
 	}
 
-	let enabled = (params && params.trim() != "") ? parseMafiaWeatherParamValue(getMafiaWeatherParamType("on"), params.trim()) : (mafiaSnowPreviousParams == null);
+	let enabled = (params && params.trim() != "")
+		? parseMafiaWeatherParamValue(getMafiaWeatherParamType("on"), params.trim())
+		: (mafiaSnowPreviousParams == null);
 	if (enabled == null) {
 		messageClient(`Usage: /${command} [on/off]`, client, COLOUR_YELLOW);
 		return false;
@@ -549,6 +565,8 @@ function setMafiaWeatherParam(paramId, value) {
 
 // Turns the rain system into snow, or puts back the params it replaced. False if it was already in that state.
 function setMafiaSnow(enabled) {
+	// IMPORTANT: Does nothing if snow is already in that state. Without this, using /snow on twice saves the snow values as the
+	// "previous" ones, and /snow off can't undo them.
 	if (enabled == (mafiaSnowPreviousParams != null)) {
 		return false;
 	}
@@ -705,6 +723,8 @@ function canUseCommand(command, client) {
 		level = 1;
 	}
 
+	// IMPORTANT: SECURITY. Checks the level v-admin gave the player. Without this, anyone can change the weather for the whole
+	// server.
 	if (getPlayerAdminLevel(client) < level) {
 		messageClient(`You can't use the ${command} command!`, client, COLOUR_ORANGE);
 		return false;

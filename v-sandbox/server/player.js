@@ -13,6 +13,7 @@ addEventHandler(`OnPlayerJoin`, function (event, client) {
 
 // ----------------------------------------------------------------------------
 
+// IMPORTANT: IDs are used again for new players. Without this cleanup, a new player could get an old teleport request or position.
 addEventHandler(`OnPlayerQuit`, function (event, client, disconnectReason) {
 	playerPosition[client.index] = null;
 	playerHeading[client.index] = null;
@@ -43,6 +44,7 @@ addCommandHandler(`goto`, function (cmdName, params, client) {
 		return false;
 	}
 
+	// IMPORTANT: Without this check, players can teleport to admins who are watching someone or working.
 	if (tempClient.administrator) {
 		if (!client.administrator) {
 			messageClient(`You can't teleport to an administrator!`, client, errorMessageColour);
@@ -67,6 +69,8 @@ addCommandHandler(`goto`, function (cmdName, params, client) {
 		}, 500);
 		outputSandboxMessage(client, `teleported to ${tempClient.name} (Using /goto)`);
 	} else {
+		// IMPORTANT: Players who aren't admins have to be accepted first. This is what /accept looks for. Without this, their request
+		// can't be accepted.
 		teleportTo[tempClient.index] = client;
 		messageClient(`[#FF9900]${client.name} wants to teleport to you. Use [#99999]/accept[#FF9900] to accept or ignore to decline`, tempClient);
 		messageClient(`[#FF9900]You sent a teleport request to ${tempClient.name}. Please wait for them to accept`, client);
@@ -82,6 +86,7 @@ addCommandHandler(`accept`, function (cmdName, params, client) {
 		return false;
 	}
 
+	// IMPORTANT: Without this check, /accept with no open request fails on the code below.
 	if (teleportTo[client.index] == null) {
 		messageClient(`You don't have a teleport request`, client, errorMessageColour);
 		return false;
@@ -92,6 +97,7 @@ addCommandHandler(`accept`, function (cmdName, params, client) {
 
 	outputSandboxMessage(teleportTo[client.index], `teleported to ${client.name} (Using /goto)`);
 
+	// IMPORTANT: Each request works once. Without this, /accept can be used over and over to pull the other player back.
 	teleportTo[client.index] = null;
 });
 
@@ -110,6 +116,7 @@ addCommandHandler(`get`, function (cmdName, params, client) {
 		return false;
 	}
 
+	// IMPORTANT: SECURITY. Without this check, any player can pull anyone else to them.
 	if (!client.administrator) {
 		messageClient(`You need to be an administrator to teleport people to you!`, client, errorMessageColour);
 		return false;
@@ -169,6 +176,8 @@ addNetworkHandler(`sb.p.hp`, function (client, playerId, health) {
 	ped.setData(`v.health`, Number(health), true);
 	triggerNetworkEvent(`v.data`, null, ped.id, `v.health`);
 	setTimeout(function () {
+		// IMPORTANT: The ped can be gone by the time this runs (an ID of -1). Without this check, removing its data fails. The other
+		// delayed removals in this resource have the same check.
 		if (ped.id != -1 && ped.getData(`v.health`) != null) {
 			ped.removeData(`v.health`);
 		}
@@ -259,13 +268,17 @@ addCommandHandler(`connecttime`, function (command, params, client) {
 		return false;
 	}
 
-	message(`${tempClient.name} has been connected for ${getTimeDifferenceDisplay(new Date().getTime(), tempClient.getData(`sb.p.connecttime`))}`, gameAnnounceColours[serverGame]);
+	message(
+		`${tempClient.name} has been connected for ${getTimeDifferenceDisplay(new Date().getTime(), tempClient.getData(`sb.p.connecttime`))}`,
+		gameAnnounceColours[serverGame]
+	);
 	return true;
 });
 
 // ----------------------------------------------------------------------------
 
 addCommandHandler("god", function (command, params, client) {
+	// IMPORTANT: SECURITY. Without this check, any player can use /god to be invincible.
 	if (!client.administrator) {
 		messageClient(`You need to be an admin to use this command!`, client, errorMessageColour);
 		return false;

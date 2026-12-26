@@ -18,9 +18,10 @@ const V_GAME_MAFIA_ONE_DE = 13;
 // ----------------------------------------------------------------------------
 
 bindEventHandler("OnResourceStart", thisResource, function(event, resource) {
-	if(game.game == V_GAME_MAFIA_ONE) {
+	if (game.game == V_GAME_MAFIA_ONE) {
 		console.warn(`[${thisResource.name}] This resource does not work on Mafia 1, which has it's own passenger entry mechanism`);
 		event.preventDefault();
+		// IMPORTANT: Stops here on Mafia 1 so the key is never bound. Without this, G runs code made for the other games.
 		return false;
 	}
 
@@ -37,19 +38,20 @@ bindEventHandler("OnResourceStop", thisResource, function(event, resource) {
 
 // In case other resources want to use this
 exportFunction("enterPassenger", enterVehicleAsPassenger);
-addNetworkHandler("v.passenger", function(pedId) { enterVehicleAsPassenger(getElementFromId(pedId))});
+addNetworkHandler("v.passenger", function(pedId) { enterVehicleAsPassenger(getElementFromId(pedId)); });
 
 // ----------------------------------------------------------------------------
 
 function enterVehicleAsPassenger(ped = localPlayer) {
-	if(ped == null) {
+	if (ped == null) {
+		// IMPORTANT: There's no player ped before spawning. Without this check, pressing G then fails on ped.vehicle.
 		return false;
 	}
 
-	if(ped.vehicle == null) {
+	if (ped.vehicle == null) {
 		let vehicle = getClosestVehicle(localPlayer.position);
-		if(vehicle != null) {
-			if(game.game == V_GAME_GTA_SA) {
+		if (vehicle != null) {
+			if (game.game == V_GAME_GTA_SA) {
 				// GTA SA crashes when entering as passenger, just warp directly into the car instead
 				for (let seatIndex = 1; seatIndex < 8; seatIndex++) { //seat index starts from 1
 					if (vehicle.getOccupant(seatIndex) === null) {
@@ -57,11 +59,13 @@ function enterVehicleAsPassenger(ped = localPlayer) {
 						break;
 					}
 				}
-			} else if(game.game <= V_GAME_GTA_VC) {
+			} else if (game.game <= V_GAME_GTA_VC) {
 				localPlayer.enterVehicle(vehicle, false);
-			} else if(game.game == V_GAME_MAFIA_TWO) {
+			} else if (game.game == V_GAME_MAFIA_TWO) {
 				// Mafia 2 has no passenger entry of its own, so walk to the first free passenger seat (0 is the driver)
-				if(vehicle.position.distance(ped.position) > 6.0) {
+				// IMPORTANT: Only cars this close can be entered. Without this limit, the player walks to the nearest car no matter how
+				// far away it is.
+				if (vehicle.position.distance(ped.position) > 6.0) {
 					return false;
 				}
 
@@ -71,7 +75,7 @@ function enterVehicleAsPassenger(ped = localPlayer) {
 						break;
 					}
 				}
-			} else if(game.game == V_GAME_GTA_IV) {
+			} else if (game.game == V_GAME_GTA_IV) {
 				let seatOffsets = [
 					new Vec3(1.0, 0.0, 0.0),
 					new Vec3(-1.0, -0.3, 0.0),
@@ -79,12 +83,20 @@ function enterVehicleAsPassenger(ped = localPlayer) {
 				];
 
 				let closestSeat = seatOffsets.filter((offset, i) => {
-					console.log(`Checking seat ${i+1}`);
-					natives.isCarPassengerSeatFree(vehicle, i+1)})
-				.reduce((i, j) => {
-					(natives.getOffsetFromCarInWorldCoords(vehicle, seatOffsets.findIndex(seat => seat == i)+1).distance(ped.position) < natives.getOffsetFromCarInWorldCoords(vehicle, seatOffsets.findIndex(seat => seat == j)+1).distance(ped.position)) ? i : j
-				});
+					console.log(`Checking seat ${i + 1}`);
+					natives.isCarPassengerSeatFree(vehicle, i + 1);
+				})
+					.reduce((i, j) => {
+						(natives.getOffsetFromCarInWorldCoords(
+							vehicle,
+							seatOffsets.findIndex(seat => seat == i) + 1
+						).distance(ped.position) < natives.getOffsetFromCarInWorldCoords(
+							vehicle,
+							seatOffsets.findIndex(seat => seat == j) + 1
+						).distance(ped.position)) ? i : j;
+					});
 
+				// IMPORTANT: Stops GTA IV from taking the player out of the car again by itself.
 				natives.disablePlayerAutoVehicleExit(ped, true);
 				natives.taskEnterCarAsPassenger(ped, vehicle, 5000, seatOffsets.findIndex(seat => seat == closestSeat) + 1);
 			}
@@ -95,6 +107,8 @@ function enterVehicleAsPassenger(ped = localPlayer) {
 // ----------------------------------------------------------------------------
 
 function getClosestVehicle(pos) {
+	// IMPORTANT: The null at the end is the result when there are no vehicles at all. Without it, reduce throws an error on an empty
+	// list.
 	return getElementsByType(ELEMENT_VEHICLE).reduce((i, j) => (i != null && i.position.distance(pos) < j.position.distance(pos)) ? i : j, null);
 }
 

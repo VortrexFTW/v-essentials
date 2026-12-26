@@ -58,6 +58,8 @@ let mafiaOneHeadLooks = {}; // Ped id -> { position, yaw, pitch }
 bindEventHandler("OnResourceReady", thisResource, function (event, resource) {
 	if (game.game != V_GAME_GTA_SA && game.game != V_GAME_MAFIA_ONE && game.game != V_GAME_MAFIA_TWO) {
 		event.preventDefault();
+		// IMPORTANT: Stops on games where this doesn't work. Without this, the timer below calls functions that those games don't
+		// have.
 		thisResource.stop();
 		return false;
 	}
@@ -67,6 +69,8 @@ bindEventHandler("OnResourceReady", thisResource, function (event, resource) {
 
 // ----------------------------------------------------------------------------
 
+// IMPORTANT: Stops the timer and puts heads back to straight ahead. Without this, Mafia 1 heads stay turned after the resource
+// stops.
 bindEventHandler("OnResourceStop", thisResource, function (event, resource) {
 	clearInterval(syncTimer);
 
@@ -91,7 +95,13 @@ if (game.game == V_GAME_MAFIA_ONE) {
 		// The local look comes from v-firstperson, only while it's on and the player is in a vehicle
 		lookAtPos = null;
 		try {
-			if (localPlayer != null && localPlayer.vehicle != null && mafiaOneFirstPersonResource != null && mafiaOneFirstPersonResource.isStarted && mafiaOneFirstPersonResource.isReady) {
+			if (
+				localPlayer != null
+				&& localPlayer.vehicle != null
+				&& mafiaOneFirstPersonResource != null
+				&& mafiaOneFirstPersonResource.isStarted
+				&& mafiaOneFirstPersonResource.isReady
+			) {
 				if (mafiaOneFirstPersonResource.exports.isEnabled()) {
 					let position = mafiaOneFirstPersonResource.exports.getLookPosition();
 					if (position != null) {
@@ -117,6 +127,8 @@ if (game.game == V_GAME_MAFIA_ONE) {
 		}
 
 		// Ease every head toward its look, straight ahead when it has none or isn't in a vehicle
+		// IMPORTANT: Uses the frame time so heads turn at the same speed at any FPS. Without the limit of 1.0, a slow frame turns the
+		// head past its target and it starts to shake.
 		let step = Math.min(1.0, mafiaOneHeadSmoothing * deltaTime);
 		for (let pedId in mafiaOneHeadLooks) {
 			let look = mafiaOneHeadLooks[pedId];
@@ -153,6 +165,8 @@ function processMafiaOneHeadLook(ped, look, step) {
 			let z = look.position.z - neck.z;
 			let front = ped.vehicle.rotationFront;
 			targetYaw = (Math.atan2(x, z) - Math.atan2(front.x, front.z)) * (180.0 / Math.PI);
+			// IMPORTANT: Brings the angle back to between -180 and 180. Without this, a head can turn the long way around when the car
+			// faces certain directions.
 			targetYaw = (((targetYaw % 360.0) + 540.0) % 360.0) - 180.0;
 			targetYaw = Math.min(Math.max(targetYaw, -mafiaOneHeadYawLimit), mafiaOneHeadYawLimit);
 			targetPitch = Math.atan2(y, Math.sqrt((x * x) + (z * z))) * (180.0 / Math.PI);
@@ -176,6 +190,7 @@ function processMafiaOneHeadLook(ped, look, step) {
 
 addNetworkHandler("v.p.lookat", function (ped, position) {
 	// The local ped's head look is applied directly, not through here
+	// IMPORTANT: The ped may not exist here (too far away or gone). Without this check, using it below fails.
 	if (typeof ped == "undefined" || ped == null || ped == localPlayer) {
 		return;
 	}
@@ -222,6 +237,8 @@ function sendHeadLook() {
 		if (lookAtPos != null) {
 			triggerNetworkEvent("v.p.lookat", localPlayer, lookAtPos);
 			mafiaOneLookSent = true;
+		// IMPORTANT: Tells the others once that the look ended. Without this, everyone keeps seeing the head turned to where it last
+		// looked.
 		} else if (mafiaOneLookSent) {
 			triggerNetworkEvent("v.p.lookat", localPlayer, null);
 			mafiaOneLookSent = false;
@@ -238,7 +255,11 @@ function sendHeadLook() {
 		// Mafia 2 has no screen to world, but the camera's own direction is the same thing
 		let cameraPosition = game.getCameraPosition();
 		let cameraDirection = game.getCameraDirection();
-		lookAtPos = new Vec3(cameraPosition.x + (cameraDirection.x * lookDistance), cameraPosition.y + (cameraDirection.y * lookDistance), cameraPosition.z + (cameraDirection.z * lookDistance));
+		lookAtPos = new Vec3(
+			cameraPosition.x + (cameraDirection.x * lookDistance),
+			cameraPosition.y + (cameraDirection.y * lookDistance),
+			cameraPosition.z + (cameraDirection.z * lookDistance)
+		);
 	} else {
 		centerCameraPos = getWorldFromScreenPosition(new Vec3(game.width / 2, game.height / 2, 0));
 		lookAtPos = getWorldFromScreenPosition(new Vec3(game.width / 2, game.height / 2, centerCameraPos.distance(localPlayer.position) + lookDistance));

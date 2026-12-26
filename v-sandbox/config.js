@@ -17,6 +17,8 @@
 // ----------------------------------------------------------------------------
 
 // Ambient Game Stuff
+// IMPORTANT: The null at the start holds the place of game 0, so each value lines up with its game ID. Removing it gives every game
+// the next game's setting. Mafia has no value in these lists.
 let trainsEnabled = [null, true, true, true, true, true, true];
 let planesEnabled = [null, true, true, true, true, true, true];
 let civiliansEnabled = [null, true, true, false, false, false, false];
@@ -48,6 +50,8 @@ let customTrainsEnabled = true;
 
 // v-fixes applies element changes from element data (v.* keys). One-off actions (explode, kill, play anim, etc) are
 // set and then removed after this long (ms), so they aren't applied again when the element streams in later.
+// IMPORTANT: Clients need time to get the value before it's removed. If this is too low, players with a high ping miss actions like
+// explosions and animations.
 let actionDataRemoveDelay = 1000;
 
 // How often (ms) each client sends its position to the server, for /goto and other commands that use it

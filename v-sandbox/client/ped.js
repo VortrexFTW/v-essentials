@@ -3,6 +3,7 @@
 if (customCiviliansEnabled[game.game]) {
 	setInterval(function () {
 		getElementsByType(ELEMENT_PED).forEach((civilian) => {
+			// IMPORTANT: Players are peds too. Without this check, this code could take over a player's movement.
 			if (!civilian.isType(ELEMENT_PLAYER)) {
 				updateCivilianMovement(civilian);
 			}
@@ -20,6 +21,8 @@ function updateCivilianMovement(civilian) {
 	if (civilianFollowEnabled[game.game]) {
 		if (civilian.getData("sb.c.following")) {
 			let following = getElementFromId(civilian.getData("sb.c.following"));
+			// IMPORTANT: Whoever the ped was following may have left. Without this check, this fails and the peds after it stop moving
+			// too.
 			if (following != null) {
 				if (civilian.isInVehicle) {
 					if (following.isType(ELEMENT_PLAYER) || following.isType(ELEMENT_PED)) {
@@ -1002,7 +1005,6 @@ addCommandHandler("ped_walkfwd", function (cmdName, params) {
 	return true;
 });
 
-
 // ----------------------------------------------------------------------------
 
 addCommandHandler("ped_runfwd", function (cmdName, params) {
@@ -1081,7 +1083,7 @@ addCommandHandler("ped_sprintfwd", function (cmdName, params) {
 	} else {
 		civilians.forEach(function (civilian) {
 			let position = getPosInFrontOfPos(civilian.position, civilian.heading, distance);
-			makeCivilianSprintTo(civilian, position.x, position.y, position.z)
+			makeCivilianSprintTo(civilian, position.x, position.y, position.z);
 		});
 	}
 
@@ -2010,7 +2012,6 @@ addCommandHandler("ped_aimatveh", function (cmdName, params) {
 		return false;
 	}
 
-
 	if (isConnected) {
 		triggerNetworkEvent("sb.c.aimat", getPedsIdsArray(civilians), vehicles[0].id);
 	} else {
@@ -2364,7 +2365,9 @@ addCommandHandler("ped_carry", function (cmdName, params) {
 	}
 
 	let target = (civilians.length > 1) ? `${civilians.length} peds` : `${getProperCivilianPossessionText(splitParams[0]).toLowerCase()} ped`;
-	outputSandboxMessage((model != null) ? `made ${target} carry ${model} (using /${cmdName.toLowerCase()})` : `made ${target} stop carrying (using /${cmdName.toLowerCase()})`);
+	outputSandboxMessage((model != null)
+		? `made ${target} carry ${model} (using /${cmdName.toLowerCase()})`
+		: `made ${target} stop carrying (using /${cmdName.toLowerCase()})`);
 	return true;
 });
 
@@ -2994,4 +2997,3 @@ addCommandHandler("ped_stop", function (cmdName, params) {
 });
 
 // ----------------------------------------------------------------------------
-

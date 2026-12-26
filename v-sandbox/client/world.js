@@ -361,7 +361,7 @@ addNetworkHandler("sb.w.minutedur", function (minuteDuration) {
 	}
 
 	timeMinuteDuration[game.game] = minuteDuration;
-	game.time.minuteDuration = minuteDuration
+	game.time.minuteDuration = minuteDuration;
 });
 
 // ----------------------------------------------------------------------------
@@ -902,7 +902,10 @@ addCommandHandler("campos", function (cmdName, params) {
 	}
 
 	message(`Camera position: ${position.x.toFixed(2)}, ${position.y.toFixed(2)}, ${position.z.toFixed(2)}`, gameAnnounceColour);
-	message(`Camera ${(game.game == V_GAME_MAFIA_ONE) ? "looking at" : "direction"}: ${lookAt.x.toFixed(2)}, ${lookAt.y.toFixed(2)}, ${lookAt.z.toFixed(2)}`, gameAnnounceColour);
+	message(
+		`Camera ${(game.game == V_GAME_MAFIA_ONE) ? "looking at" : "direction"}: ${lookAt.x.toFixed(2)}, ${lookAt.y.toFixed(2)}, ${lookAt.z.toFixed(2)}`,
+		gameAnnounceColour
+	);
 	return true;
 });
 

@@ -44,6 +44,7 @@ let mafiaOneHUDItemMask = 0;
 
 bindEventHandler("OnResourceStart", thisResource, function (event, resource) {
 	// Mafia 2 has no way to hide its HUD yet, only the chat
+	// IMPORTANT: Not every game has this function. Without this check, the handler fails there and none of the keys below get bound.
 	if (typeof setHUDEnabled == "function") {
 		setHUDEnabled(hudEnabled);
 	}
@@ -66,6 +67,8 @@ bindEventHandler("OnResourceStart", thisResource, function (event, resource) {
 
 		for (let name in itemFlags) {
 			if (mafiaOneHUDItems[name] == true) {
+				// IMPORTANT: Each HUD item is one bit, and this adds it to the ones already in the mask. Using a plain = instead would
+				// keep only the last item.
 				mafiaOneHUDItemMask |= itemFlags[name];
 			}
 		}
@@ -84,6 +87,7 @@ bindEventHandler("OnResourceStart", thisResource, function (event, resource) {
 
 // ----------------------------------------------------------------------------
 
+// IMPORTANT: Gives the keys back when the resource stops. Without this, they stay bound to functions that no longer exist.
 bindEventHandler("OnResourceStop", thisResource, function (event, resource) {
 	unbindKey(SDLK_F7);
 	unbindKey(SDLK_F8);
@@ -115,7 +119,7 @@ function toggleHUD() {
 		natives.displayAreaName(hudEnabled);
 		natives.displayPlayerNames(hudEnabled);
 		natives.setDisplayPlayerNameAndIcon(natives.getPlayerId(), false);
-		triggerNetworkEvent("sb.msg", " has " + (hudEnabled?"🚨SHOWN🚨":"hidden") + " their HUD");
+		triggerNetworkEvent("sb.msg", " has " + (hudEnabled ? "🚨SHOWN🚨" : "hidden") + " their HUD");
 		triggerNetworkEvent("sb.hidename", natives.getPlayerId(), hudEnabled);
 	}
 }
@@ -125,7 +129,7 @@ addNetworkHandler(`sb.hidename`, function (id, enabled) {
 		return false;
 	}
 
-	console.log("Hiding name for ID: " + id) ;
+	console.log("Hiding name for ID: " + id);
 	natives.setDisplayPlayerNameAndIcon(id, enabled);
 });
 
@@ -139,6 +143,7 @@ function toggleChatBox() {
 // ----------------------------------------------------------------------------
 
 function hideChatBox() {
+	// NOTE: This also turns the chat back on for players who hid it with F8, once TAB is let go.
 	chatEnabled = true;
 	setChatWindowEnabled(false);
 }

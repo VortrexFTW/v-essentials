@@ -30,6 +30,8 @@ bindEventHandler("OnResourceStart", thisResource, (event, resource) => {
 		if (scriptConfig == null) {
 			console.error(`[${thisResource.name}] Could not parse ${configFileName}. Resource stopping ...`);
 			event.preventDefault();
+			// IMPORTANT: Stops here when config.json has a mistake in it. Without this, the code below fails on the missing config. The
+			// user's file isn't overwritten, so it can still be fixed.
 			return false;
 		}
 	}
@@ -42,6 +44,7 @@ bindEventHandler("OnResourceStart", thisResource, (event, resource) => {
 	}
 
 	if (typeof scriptConfig.messages == "undefined") {
+		// IMPORTANT: slice() makes a copy. Without it, changing the config's list would change the defaults too.
 		scriptConfig.messages = defaultMessages.slice();
 	}
 
@@ -60,6 +63,7 @@ bindEventHandler("OnResourceStart", thisResource, (event, resource) => {
 // ===========================================================================
 
 bindEventHandler("OnResourceStop", thisResource, (event, resource) => {
+	// IMPORTANT: Stops the timer when the resource stops. Without this, it could keep running next to the new one after a restart.
 	if (timer != null) {
 		clearInterval(timer);
 	}
@@ -70,6 +74,7 @@ bindEventHandler("OnResourceStop", thisResource, (event, resource) => {
 // ===========================================================================
 
 function getRandom(min, max) {
+	// IMPORTANT: The + 1 makes the last tip possible too. Without it, the last tip in the list is never shown.
 	return Math.floor(Math.random() * (max - min + 1)) + min;
 }
 

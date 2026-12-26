@@ -22,11 +22,15 @@ addNetworkHandler(`sb.c.add`, function (client, modelId, position, heading) {
 addNetworkHandler(`sb.c.wander`, function (client, civilianIds, wanderPath) {
 	civilianIds.forEach((civilianId) => {
 		let civilian = getElementFromId(civilianId);
+		// IMPORTANT: The IDs come from a client and the ped can already be gone. Without this check, one missing ped causes an error
+		// and the rest of the list is skipped.
 		if (civilian == null) {
 			return;
 		}
 
 		civilian.setData(`v.wander`, wanderPath, true);
+		// IMPORTANT: Tells clients to apply the value now. Without this, the change is only seen by players the ped streams in for
+		// later. This is needed after every setData of a v.* key.
 		triggerNetworkEvent(`v.data`, null, civilian.id, `v.wander`);
 	});
 });
@@ -643,6 +647,8 @@ addNetworkHandler(`sb.c.syncer`, function (client, civilianIds, targetClient) {
 // ----------------------------------------------------------------------------
 
 addEventHandler((server.game == V_GAME_MAFIA_TWO) ? `OnPedDeath` : `OnPedWasted`, function (event, ped) {
+	// IMPORTANT: Only removes dead NPCs. Without this check, players' own peds are destroyed 7.5 seconds after they die, even if
+	// they've respawned.
 	if (!ped.isType(ELEMENT_PLAYER)) {
 		setTimeout(destroyElement, 7500, ped);
 	}

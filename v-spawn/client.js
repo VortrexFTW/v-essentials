@@ -11,6 +11,8 @@ let logMissingSpawnPoints = true;
 // ----------------------------------------------------------------------------
 
 addEventHandler("OnMapLoaded", function (event, mapName) {
+	// IMPORTANT: On a server, the server spawns the player. The rest is only for singleplayer. Without this check, the client also
+	// makes its own player and there are two.
 	if (isConnected) {
 		triggerNetworkEvent("OnMapLoaded", mapName);
 	} else if (game.game == V_GAME_MAFIA_TWO) {
@@ -28,6 +30,5 @@ addEventHandler("OnMapLoaded", function (event, mapName) {
 		game.createPlayer(spawnPoint, 0.0, getRandomSkin(game.game));
 	}
 });
-
 
 // ----------------------------------------------------------------------------

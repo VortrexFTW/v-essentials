@@ -91,6 +91,7 @@ addCommandHandler("talk", (command, params, client) => {
 
 addEventHandler("OnPlayerChat", (event, client, messageText) => {
 	//Make sure the default chat doesn't show up (this resource customizes chat messages!)
+	// IMPORTANT: Without this, every chat message is shown twice: once by the server and once by the message() call below.
 	event.preventDefault();
 
 	let colour = COLOUR_WHITE;
@@ -110,8 +111,10 @@ addEventHandler("OnPlayerChat", (event, client, messageText) => {
 // ----------------------------------------------------------------------------
 
 // Largely inspired from https://stackoverflow.com/a/62825372
+// IMPORTANT: Some emoji codes contain characters with a special meaning in a RegExp, like ( and ). Without this, those codes cause
+// an error and the chat message is never sent.
 function escapeRegExp(string) {
-  return string.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+	return string.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 // ----------------------------------------------------------------------------

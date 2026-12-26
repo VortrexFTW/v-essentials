@@ -6,6 +6,8 @@ let welcomeMessageColour = toColour(144, 255, 96, 255);
 
 // ----------------------------------------------------------------------------
 
+// IMPORTANT: The order matches the reason numbers the server gives. Moving or removing a line makes players leave with the wrong
+// reason shown.
 let disconnectReasons = [
 	"Lost Connection",
 	"Disconnected",
@@ -22,6 +24,8 @@ let disconnectReasons = [
 
 // ----------------------------------------------------------------------------
 
+// IMPORTANT: Indexed by game ID, so the "Unknown" lines hold the places of unused IDs. Removing one gives every game after it the
+// wrong name. The same goes for gameAnnounceColour below.
 let gameNames = [
 	"Unknown",
 	"GTA III",
@@ -66,6 +70,8 @@ addEventHandler("OnPlayerJoined", function (event, client) {
 	messageClient(`Use /help for commands and info`, client, COLOUR_YELLOW);
 
 	let messageText = `${client.name} has joined the game.`;
+	// IMPORTANT: The GeoIP module is optional. Without this check, joining fails on servers that don't have it and no join message is
+	// shown.
 	if (typeof module.geoip != "undefined") {
 		let countryName = module.geoip.getCountryName("geoip-country.mmdb", client.ip) || "Unknown";
 		if (countryName != "Unknown") {

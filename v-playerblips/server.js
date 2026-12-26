@@ -3,6 +3,8 @@
 // ----------------------------------------------------------------------------
 
 function destroyBlipsAttachedTo(element) {
+	// IMPORTANT: Blips are children of the ped they're attached to, so they're removed along with it. Without this, old blips stay on
+	// the map after a player dies or leaves.
 	element.children.forEach(function (value, index, array) {
 		if (value.isType(ELEMENT_BLIP)) {
 			destroyElement(value);
@@ -23,6 +25,8 @@ function attachBlipToPed(ped) {
 		}
 	}
 	let blip = game.createBlipAttachedTo(ped, 0, 2, Number(colour), true, false);
+	// IMPORTANT: Makes the blip show from anywhere on the map. The out distance has to stay higher than the in distance. Without
+	// these, players far away have no blip.
 	blip.streamInDistance = 999998;
 	blip.streamOutDistance = 999999;
 	//blip.existsFor(client, false);
@@ -70,6 +74,8 @@ addEventHandler("OnElementStreamIn", (event, element, client) => {
 	if (element.isType(ELEMENT_BLIP)) {
 		let attachee = element.parent;
 		if (attachee != null && attachee == client.player) {
+			// IMPORTANT: Stops this blip from being sent to the player it's attached to. Without this, players see a blip on top of
+			// themselves.
 			event.preventDefault();
 		}
 	}

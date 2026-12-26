@@ -17,6 +17,8 @@ const V_GAME_MAFIA_ONE_DE = 13;
 
 // ===========================================================================
 
+// IMPORTANT: Registers this resource's custom events. The number is how many values each one passes on. Without a line here,
+// triggering that event fails. Many other resources (crp-gamemode included) depend on these names.
 addEvent("OnPedEnteredSphereEx", 2);
 addEvent("OnPedExitedSphereEx", 2);
 addEvent("OnPedEnteredVehicleEx", 3); // Called when ped finishes entering vehicle (built-in onPedEnterVehicle is called when they start entering)
@@ -36,6 +38,7 @@ addEvent("OnVehicleInteriorLightChanged", 2); // Called when vehicle interior li
 addEvent("OnVehicleHazardLightsChanged", 2); // Called when vehicle hazard light is toggled
 addEvent("OnVehicleHealthChanged", 3); // Called when vehicle health changes
 
+// IMPORTANT: Lets other resources apply an element's v.* data again. Without this export, resources that call it fail.
 exportFunction("syncElementProperties", syncElementProperties);
 
 // ===========================================================================
@@ -49,6 +52,7 @@ let lastSphereCheck = 0;
 let vehicle = null;
 let vehicleSeat = 0;
 let sphere = null;
+// IMPORTANT: These remember what was already reported to the server. Without them, the same event would be sent on every frame.
 let dead = false;
 let weapon = -1;
 let weaponAmmo = 0;
@@ -160,6 +164,8 @@ bindEventHandler("OnResourceStart", thisResource, function (event, resource) {
 		});
 	}
 
+	// IMPORTANT: These elements were already here before the resource started, so OnElementStreamIn never fires for them. Without
+	// this, they keep the wrong state after a resource restart.
 	getElementsByType(ELEMENT_PLAYER).forEach(player => {
 		syncElementProperties(player);
 	});
@@ -182,8 +188,12 @@ addEventHandler("OnEntityProcess", function (event, entity) {
 	}
 
 	if (localPlayer != null) {
+		// IMPORTANT: Each client only reports on its own player. Without this check, every client would report every player, and the
+		// server would get each event many times.
 		if (entity == localPlayer) {
 			if (entity.health <= 0) {
+				// IMPORTANT: Only sends the death once. Without this check, it's sent every frame until the respawn, and the server
+				// handles one death as hundreds.
 				if (dead == false) {
 					dead = true;
 					triggerEvent("OnPedDeathEx", entity, entity);
@@ -250,6 +260,8 @@ addEventHandler("OnEntityProcess", function (event, entity) {
 
 			if (game.game <= V_GAME_GTA_IV) {
 				if (entity.vehicle == null) {
+					// IMPORTANT: Only sent when the player was in a vehicle the last time this ran. Without this check, players on foot
+					// send an exit event on every frame.
 					if (vehicle != null) {
 						console.log(`[V-FIXES] OnPedEnteredVehicleEx: Ped: ${entity.id}, Vehicle: ${vehicle.id}, Seat: ${vehicleSeat}`);
 						triggerEvent("OnPedExitedVehicleEx", entity, entity, vehicle, vehicleSeat);
@@ -269,6 +281,8 @@ addEventHandler("OnEntityProcess", function (event, entity) {
 				}
 			}
 
+			// IMPORTANT: Going through every marker is slow, so it's only done every sphereCheckInterval ms. Without the time check,
+			// it's done every frame and lowers the FPS on servers with many markers.
 			if (typeof ELEMENT_MARKER != "undefined" && Date.now() - lastSphereCheck >= sphereCheckInterval) {
 				lastSphereCheck = Date.now();
 
@@ -305,6 +319,8 @@ addEventHandler("OnEntityProcess", function (event, entity) {
 				vehicleMatrix.setScale(new Vec3(scale.x, scale.y, scale.z));
 				let vehiclePosition = entity.position;
 				entity.matrix = vehicleMatrix;
+				// IMPORTANT: Setting the matrix also changes the position, so the old one is put back. Without this, scaled vehicles
+				// drift away from where they should be.
 				entity.position = vehiclePosition;
 			}
 		}
@@ -325,8 +341,16 @@ addEventHandler("OnEntityProcess", function (event, entity) {
 							}
 
 							// The game resets the scale when it creates the car again, so compare with the real one
-							let highScale = new Vec3(defaultScale[0] * vehicleHighBeamsScale.x, defaultScale[1] * vehicleHighBeamsScale.y, defaultScale[2] * vehicleHighBeamsScale.z);
-							if (Math.abs(scale.x - highScale.x) > vehicleHighBeamsScaleTolerance || Math.abs(scale.y - highScale.y) > vehicleHighBeamsScaleTolerance || Math.abs(scale.z - highScale.z) > vehicleHighBeamsScaleTolerance) {
+							let highScale = new Vec3(
+								defaultScale[0] * vehicleHighBeamsScale.x,
+								defaultScale[1] * vehicleHighBeamsScale.y,
+								defaultScale[2] * vehicleHighBeamsScale.z
+							);
+							if (
+								Math.abs(scale.x - highScale.x) > vehicleHighBeamsScaleTolerance
+								|| Math.abs(scale.y - highScale.y) > vehicleHighBeamsScaleTolerance
+								|| Math.abs(scale.z - highScale.z) > vehicleHighBeamsScaleTolerance
+							) {
 								entity.headlightScale = highScale;
 							}
 						} else {
@@ -340,6 +364,8 @@ addEventHandler("OnEntityProcess", function (event, entity) {
 			}
 		}
 
+		// IMPORTANT: Only the vehicle's syncer reports and controls it. Without this check, every client near the car would, and
+		// they'd work against each other.
 		if (entity.isSyncer) {
 			if (game.game == V_GAME_MAFIA_ONE) {
 				reportVehicleStateChanges(entity);
@@ -391,7 +417,11 @@ addEventHandler("OnEntityProcess", function (event, entity) {
 									cruiseState.holding = true;
 									let maxChange = vehicleCruiseControlMaxAcceleration * frameTime;
 									let change = Math.min(Math.max(speedLimit - speed, -maxChange), maxChange);
-									entity.velocity = new Vec3(velocity.x + (front.x * change), velocity.y + (front.y * change), velocity.z + (front.z * change));
+									entity.velocity = new Vec3(
+										velocity.x + (front.x * change),
+										velocity.y + (front.y * change),
+										velocity.z + (front.z * change)
+									);
 								} else if (cruiseState.holding) {
 									// Braked, crashed or the engine went off. The server resets v.speedLimit
 									cruiseState.cancelled = true;
@@ -400,7 +430,13 @@ addEventHandler("OnEntityProcess", function (event, entity) {
 							}
 
 							// Gear below 1 is neutral or reverse, and those are left to the driver
-							if (vehicleCruiseControlNudgeEngine && !cruiseState.cancelled && cruiseState.startRPM > 0 && entity.gear >= 1 && Math.abs(speedDifference) > vehicleCruiseControlSpeedTolerance) {
+							if (
+								vehicleCruiseControlNudgeEngine
+								&& !cruiseState.cancelled
+								&& cruiseState.startRPM > 0
+								&& entity.gear >= 1
+								&& Math.abs(speedDifference) > vehicleCruiseControlSpeedTolerance
+							) {
 								let rpm = entity.engineRPM * (1.0 + (speedDifference * vehicleCruiseControlRPMGain));
 								rpm = Math.min(Math.max(rpm, cruiseState.minRPM), cruiseState.maxRPM);
 								entity.engineRPM = rpm;
@@ -615,6 +651,8 @@ addEventHandler("OnElementStreamIn", function (event, element) {
 		console.log(`[${thisResource.name}] OnElementStreamIn for element ${element.id} (type ${element.type}${(model != "") ? `, model ${model}` : ""})`);
 	}
 
+	// IMPORTANT: Applies everything the server set on this element when it comes into range. Without this, cars have the wrong
+	// lights, locks, damage and so on for anyone who wasn't near when it was set.
 	syncElementProperties(element);
 });
 
@@ -710,6 +748,8 @@ const syncedElementDataKeys = {
 };
 
 // These are applied even when not set, since having no value means something (i.e. stop wandering, detach from tow)
+// IMPORTANT: Keys that aren't in this list are skipped when they have no value. Without this list, a ped keeps wandering or a car
+// stays attached after the server removes the value.
 const nullableElementDataKeys = [
 	"v.wander",
 	"v.tow",
@@ -820,6 +860,8 @@ function applyElementData(element, key, value) {
 			return;
 
 		case "v.position":
+			// IMPORTANT: Only the syncer moves the element, and everyone else gets the position from them. Without this check, each
+			// client moves it separately and it jumps around.
 			if (element.isSyncer && value != null) {
 				element.position = value;
 			}
@@ -1260,6 +1302,8 @@ if (game.game == V_GAME_MAFIA_ONE && carryCheckEnabled) {
 				if (ped.carriedObject == null && ped.health > 0 && ped.vehicle == null) {
 					delete appliedCarry[ped.id];
 					try {
+						// IMPORTANT: Puts back an object the game dropped. Without this check, carried objects are gone after a respawn or
+						// skin change.
 						if (ped.carryObject(value[0], new Vec3(value[1], value[2], value[3])) !== false) {
 							appliedCarry[ped.id] = JSON.stringify(value);
 						}
@@ -1724,6 +1768,8 @@ function setReportedVehicleState(vehicle, key, value) {
 function reportVehicleStateChanges(vehicle) {
 	try {
 		let state = reportedVehicleState[vehicle.id];
+		// IMPORTANT: The first time a car is seen, its state is only remembered. Without this, every car that streams in is reported
+		// to the server as changed.
 		if (typeof state == "undefined") {
 			// Nothing stored yet means the car is as it spawned, so that's the starting point rather than a change
 			let roof = vehicle.getData("v.roof");
@@ -1758,6 +1804,8 @@ function reportVehicleStateChanges(vehicle) {
 
 addEventHandler("OnElementStreamOut", function (event, element) {
 	if (element != null) {
+		// IMPORTANT: IDs are used again for new elements. Without this cleanup, a new car or ped could get an old one's saved state,
+		// and the lists keep growing.
 		delete reportedVehicleState[element.id];
 		delete appliedCarry[element.id];
 		delete appliedObjectScaleZ[element.id];
@@ -1815,6 +1863,8 @@ if (game.game == V_GAME_MAFIA_ONE) {
 // ===========================================================================
 
 // The server changed or removed one of an element's data keys (see the top of server.js)
+// IMPORTANT: This is how changes the server makes (engine, lights, locks, god mode and more) are seen right away. Without this, they
+// only show after the element streams out and back in.
 addNetworkHandler("v.data", function (elementId, key) {
 	let element = getElementFromId(elementId);
 	if (element == null) {
@@ -1891,6 +1941,7 @@ addNetworkHandler("v.news", function (newsText) {
 
 addNetworkHandler("v.interior", function (interior) {
 	if (game.game == V_GAME_MAFIA_ONE) {
+		// IMPORTANT: Mafia 1 has no interiors. Without this check, it fails there.
 		return false;
 	}
 
@@ -1920,6 +1971,8 @@ addEventHandler("OnPedSpawn", function (event, ped) {
 function waitUntil(condition, callback) {
 	let interval = setInterval(() => {
 		// Condition must be a function so it's re-checked every tick (a plain value never changes)
+		// IMPORTANT: The interval below is only cleared once this is true. If it never is, the check runs until the resource stops, so
+		// only wait for things that are sure to happen.
 		if (!condition()) {
 			return;
 		}

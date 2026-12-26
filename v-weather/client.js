@@ -76,6 +76,8 @@ let mafiaTwoWeather = null;
 let mafiaTwoWinter = false;
 
 addNetworkHandler("v.weather.m2", (template, winter) => {
+	// IMPORTANT: Kept so OnMapLoaded can set it once the city is loaded. Without this, players who join while it loads keep the wrong
+	// weather.
 	mafiaTwoWeather = template;
 	mafiaTwoWinter = winter;
 	applyMafiaTwoWeather();
@@ -139,6 +141,7 @@ addEventHandler("OnMapLoaded", (event, mapName) => {
 	}
 
 	// A new map starts with its own weather, so ask the server to re-send the params
+	// IMPORTANT: Without this, the server's weather is lost each time the map changes.
 	triggerNetworkEvent("v.weather.params");
 });
 

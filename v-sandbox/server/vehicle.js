@@ -14,6 +14,7 @@ addNetworkHandler(`sb.v.add`, function (client, model, position, heading) {
 	setTimeout(function () {
 		// Element data must be serializable - a client object serializes to nothing and makes the receiving machine
 		// reject the vehicle's whole create packet, so store the name instead.
+		// IMPORTANT: Remembers who spawned the vehicle. The "false" keeps it on the server only.
 		tempVehicle.setData(`sb.v.addedby`, client.name, false);
 	}, 500);
 });
@@ -38,6 +39,8 @@ addNetworkHandler(`sb.v.explode`, function (client, vehicleIds) {
 
 		vehicle.setData(`v.explode`, true, true);
 		triggerNetworkEvent(`v.data`, null, vehicle.id, `v.explode`);
+		// IMPORTANT: Removes the action again after it's been carried out. Without this, the vehicle explodes again for each player it
+		// streams in for.
 		setTimeout(function () {
 			if (vehicle.id != -1 && vehicle.getData(`v.explode`) != null) {
 				vehicle.removeData(`v.explode`);

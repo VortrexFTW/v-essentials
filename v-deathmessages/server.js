@@ -24,15 +24,18 @@ let deathMessageColour = toColour(237, 67, 55, 255);
 // This code will work for any named ped...
 // The Mafia servers have OnPedDeath (no weapon) instead of OnPedWasted
 addEventHandler((server.game >= V_GAME_MAFIA_ONE) ? "OnPedDeath" : "OnPedWasted", function(event, ped, attacker, weapon, pedPiece) {
-	if(ped.isType(ELEMENT_PLAYER)) {
+	if (ped.isType(ELEMENT_PLAYER)) {
 		let pedClient = getClientFromPlayerElement(ped);
 		let pedName = (pedClient != null) ? pedClient.name : ped.name;
-		if(attacker) {
-			if(attacker.isType(ELEMENT_PLAYER)) {
+		if (attacker) {
+			// IMPORTANT: The attacker can be a vehicle or an NPC. Without this check, those deaths are looked up as if a player did it.
+			if (attacker.isType(ELEMENT_PLAYER)) {
 				let attackerClient = getClientFromPlayerElement(attacker);
 				let attackerName = (attackerClient != null) ? attackerClient.name : attacker.name;
-				let weaponName = (server.game < V_GAME_MAFIA_ONE && typeof weaponNames[server.game] != "undefined" && weapon != null) ? weaponNames[server.game][weapon] : undefined;
-				if(typeof weaponName != "undefined") {
+				let weaponName = (server.game < V_GAME_MAFIA_ONE && typeof weaponNames[server.game] != "undefined" && weapon != null)
+					? weaponNames[server.game][weapon]
+					: undefined;
+				if (typeof weaponName != "undefined") {
 					message(`${attackerName} killed ${pedName} with ${weaponName}`, deathMessageColour);
 				} else {
 					message(`${attackerName} killed ${pedName}`, deathMessageColour);
@@ -46,6 +49,8 @@ addEventHandler((server.game >= V_GAME_MAFIA_ONE) ? "OnPedDeath" : "OnPedWasted"
 	}
 });
 
+// IMPORTANT: Each list is in weapon ID order (the first entry is weapon 0). Adding or removing a line in the middle gives every
+// weapon after it the wrong name.
 let weaponNames = {
 	[V_GAME_GTA_III]: [ // GTA III
 		"Fist",
@@ -220,4 +225,4 @@ let weaponNames = {
 		31: "Sword",
 		32: "Dogs Head",
 	},
-}
+};

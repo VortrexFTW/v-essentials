@@ -12,6 +12,7 @@ bindEventHandler("OnResourceReady", thisResource, (event, resource) => {
 	let cursorStream = openFile(cursorImagePath);
 	if (cursorStream != null) {
 		cursorImage = graphics.loadPNG(cursorStream);
+		// IMPORTANT: Closes the file once the image is loaded. Without this, the file stays open until the game closes.
 		cursorStream.close();
 	}
 });

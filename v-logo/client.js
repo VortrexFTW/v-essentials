@@ -17,6 +17,8 @@ bindEventHandler("OnResourceReady", thisResource, function (event, resource) {
 // ===========================================================================
 
 addEventHandler("OnDrawnHUD", function () {
+	// IMPORTANT: The image is only there once the resource is ready. Without this check, a plain white box is drawn until then, or
+	// for good if the file is missing.
 	if (logoImage != null && logoEnabled == true) {
 		graphics.drawRectangle(logoImage, logoPos, logoSize);
 	}
