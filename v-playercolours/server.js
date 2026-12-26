@@ -18,6 +18,8 @@ const V_GAME_MAFIA_ONE_DE = 13;
 // ----------------------------------------------------------------------------
 
 addEventHandler("OnPlayerJoined", function(event, client) {
+	// IMPORTANT: The "true" at the end sends the colour to every client. v-chat, v-nametags, v-scoreboard and v-playerblips all read
+	// "v.colour", so without it (or with another name) they show everyone in white.
 	client.setData("v.colour", getRandomColour(), true);
 });
 
@@ -28,13 +30,13 @@ bindEventHandler("OnResourceStart", thisResource, function(event, resource) {
 		let colour = getRandomColour();
 		client.removeData("v.colour");
 		client.setData("v.colour", colour, true);
-		if(client.player != null) {
+		if (client.player != null) {
 			client.player.removeData("v.colour");
 			client.player.setData("v.colour", colour, true);
 		}
 	});
 
-	if(server.game == V_GAME_GTA_IV) {
+	if (server.game == V_GAME_GTA_IV) {
 		triggerNetworkEvent("v.colour", null);
 	}
 });
@@ -44,12 +46,12 @@ bindEventHandler("OnResourceStart", thisResource, function(event, resource) {
 bindEventHandler("OnResourceStop", thisResource, function(event, resource) {
 	getClients().forEach(function(client) {
 		client.removeData("v.colour");
-		if(client.player != null) {
+		if (client.player != null) {
 			client.player.removeData("v.colour");
 		}
 	});
 
-	if(server.game == V_GAME_GTA_IV) {
+	if (server.game == V_GAME_GTA_IV) {
 		triggerNetworkEvent("v.colour", null);
 	}
 });
@@ -57,14 +59,14 @@ bindEventHandler("OnResourceStop", thisResource, function(event, resource) {
 // ----------------------------------------------------------------------------
 
 addEventHandler("OnPedSpawn", function(event, ped) {
-	if(ped.isType(ELEMENT_PLAYER)) {
+	if (ped.isType(ELEMENT_PLAYER)) {
 		setTimeout(function() {
-			let client = getPlayerClient(player);
-			if(client != null) {
+			let client = getPlayerClient(ped);
+			if (client != null) {
 				let colour = client.getData("v.colour");
-				player.setData("v.colour", colour, true);
-				
-				if(server.game == V_GAME_GTA_IV) {
+				ped.setData("v.colour", colour, true);
+
+				if (server.game == V_GAME_GTA_IV) {
 					triggerNetworkEvent("v.colour", null);
 				}
 			}
@@ -76,8 +78,8 @@ addEventHandler("OnPedSpawn", function(event, ped) {
 
 function getPlayerClient(player) {
 	let clients = getClients();
-	for(let i in clients) {
-		if(clients[i].player == player) {
+	for (let i in clients) {
+		if (clients[i].player == player) {
 			return clients[i];
 		}
 	}
@@ -94,7 +96,8 @@ function getRandomColour() {
 // ----------------------------------------------------------------------------
 
 function getRandom(min, max) {
-	return Math.floor(Math.random() * (Number(max) - Number(min) + 1)) + Number(min)
+	// IMPORTANT: The + 1 makes the highest number possible too. Without it, max is never returned.
+	return Math.floor(Math.random() * (Number(max) - Number(min) + 1)) + Number(min);
 }
 
 // ----------------------------------------------------------------------------

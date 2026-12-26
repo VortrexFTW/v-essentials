@@ -1,6 +1,7 @@
 "use strict";
 
 let scriptConfig = {};
+let configFileBroken = false; // Set when the config file has a mistake in it, so it isn't overwritten
 let configFileName = "config.json"; // Local config file (gitignored, not committed). Missing values are filled in with defaults
 
 // ----------------------------------------------------------------------------
@@ -48,6 +49,7 @@ let defaultBlockedSkins = {
 bindEventHandler("OnResourceStart", thisResource, function (event, resource) {
 	let fixesResource = findResourceByName("v-fixes");
 	if (fixesResource != null) {
+		// IMPORTANT: v-fixes is what tells this script that a player died. Without it running, players who die are never respawned.
 		if (!fixesResource.isStarted) {
 			fixesResource.start();
 		}
@@ -56,6 +58,8 @@ bindEventHandler("OnResourceStart", thisResource, function (event, resource) {
 	}
 
 	loadScriptConfig();
+	// IMPORTANT: Adds anything missing from the config. Without this, spawning fails on a new server because there's no spawn or skin
+	// list.
 	fixMissingConfigStuff();
 });
 
@@ -63,6 +67,7 @@ bindEventHandler("OnResourceStart", thisResource, function (event, resource) {
 
 addEventHandler("onPlayerDeathEx", function (event, client) {
 	if (server.game == V_GAME_GTA_IV) {
+		// IMPORTANT: GTA IV's own gamemodes respawn players themselves. Without this check, players there are spawned twice.
 		if (game.ivGamemode != -1 && game.ivGamemode != 33) {
 			return false;
 		}
@@ -87,6 +92,7 @@ addEventHandler("onPlayerJoined", function (event, client) {
 	if (typeof fadeCamera != "undefined") {
 		fadeCamera(client, true, scriptConfig.fadeCameraTime);
 	}
+	// IMPORTANT: This is what puts a new player in the game. Without it, they stay on a black or empty screen after joining.
 	spawnPlayerEx(client);
 });
 
@@ -128,13 +134,6 @@ addNetworkHandler("OnMapLoaded", function (client, mapName) {
 
 // ----------------------------------------------------------------------------
 
-function getRandomSpawnPoint() {
-	let spawnPoint = scriptConfig.spawnPoints[server.game][Math.floor(Math.random() * spawnPoints[server.game].length)];
-	return spawnPoint;
-}
-
-// ----------------------------------------------------------------------------
-
 function loadScriptConfig() {
 	let configFile = loadTextFile(configFileName);
 	if (configFile == null || configFile == "") {
@@ -143,10 +142,17 @@ function loadScriptConfig() {
 		return true;
 	}
 
-	scriptConfig = JSON.parse(configFile);
+	scriptConfig = null;
+	try {
+		scriptConfig = JSON.parse(configFile);
+	} catch (error) {
+		console.error(`[${thisResource.name}] ${configFileName} has a mistake in it: ${error.message}`);
+	}
+
 	if (scriptConfig == null) {
-		console.error(`[${thisResource.name}] Could not parse ${configFileName}. Using defaults instead ...`);
+		console.error(`[${thisResource.name}] Could not parse ${configFileName}. Using defaults instead, and not saving anything until it's fixed ...`);
 		scriptConfig = {};
+		configFileBroken = true;
 	}
 
 	return true;
@@ -155,6 +161,12 @@ function loadScriptConfig() {
 // ----------------------------------------------------------------------------
 
 function saveScriptConfig() {
+	// IMPORTANT: Without this, a typo in the config file would replace all the saved spawns with the defaults.
+	if (configFileBroken) {
+		console.error(`[${thisResource.name}] Not saving, because ${configFileName} couldn't be read. Fix it and restart the resource`);
+		return false;
+	}
+
 	let configText = JSON.stringify(scriptConfig, null, '\t');
 	if (!configText) {
 		console.log(`[${thisResource.name}] Config file could not be stringified`);
@@ -223,6 +235,8 @@ function fixMissingConfigStuff() {
 // ----------------------------------------------------------------------------
 
 addCommandHandler("addspawn", function (command, params, client) {
+	// IMPORTANT: SECURITY. The commands in this file change the server's config, so only admins can use them. Without this check, any
+	// player can add or delete spawns.
 	if (!client.administrator) {
 		return false;
 	}
@@ -304,7 +318,11 @@ addCommandHandler("respawn", function (command, params, client) {
 // ----------------------------------------------------------------------------
 
 function spawnPlayerEx(client) {
-	let skinId = (scriptConfig.skins[gameIdentifierStrings[server.game]].indexOf(-1) != -1) ? getRandomSkin(server.game) : scriptConfig.skins[gameIdentifierStrings[server.game]][Math.floor(Math.random() * scriptConfig.skins[gameIdentifierStrings[server.game]].length)];
+	// IMPORTANT: A -1 in the skin list means any random skin. Without this check, -1 itself could be picked as the skin, and no such
+	// skin exists.
+	let skinId = (scriptConfig.skins[gameIdentifierStrings[server.game]].indexOf(-1) != -1)
+		? getRandomSkin(server.game)
+		: scriptConfig.skins[gameIdentifierStrings[server.game]][Math.floor(Math.random() * scriptConfig.skins[gameIdentifierStrings[server.game]].length)];
 	let spawnIndex = Math.floor(Math.random() * scriptConfig.spawns[gameIdentifierStrings[server.game]].length);
 	let spawnData = scriptConfig.spawns[gameIdentifierStrings[server.game]][spawnIndex];
 

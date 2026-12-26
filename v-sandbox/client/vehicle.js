@@ -14,6 +14,7 @@ function spawnVehicleCommand(cmdName, params) {
 	let heading = localPlayer.heading;
 	let position = localPlayer.position;
 
+	// IMPORTANT: Without this check, a wrong name fails on the model code below instead of showing a message.
 	if (model == null) {
 		message("Invalid vehicle model!", errorMessageColour);
 		return false;
@@ -38,18 +39,21 @@ function spawnVehicleCommand(cmdName, params) {
 	}
 
 	// Make sure it can be spawned
+	// IMPORTANT: Some models crash the game or don't work. Without this check, players can spawn them. They're marked with
+	// canBeSpawned: false in shared/util.js.
 	if (!model.canBeSpawned) {
 		message("That vehicle has been been disabled!", errorMessageColour);
 		return false;
 	}
 
 	// Spawn protection
-	getResources().filter(resource => resource.isStarted && typeof resource.exports.vGetSpawns != "undefined").forEach((resource) => {
-		if(resource.exports.vGetSpawns().some(spawn => spawn.noVehicleSpawnRange >= localPlayer.position.distance(spawn.position))) {
-			message("Leave the spawn area first!", errorMessageColour);
-			return false;
-		}
-	});
+	let nearSpawn = getResources()
+		.filter(resource => resource.isStarted && typeof resource.exports.vGetSpawns != "undefined")
+		.some(resource => resource.exports.vGetSpawns().some(spawn => spawn.noVehicleSpawnRange >= localPlayer.position.distance(spawn.position)));
+	if (nearSpawn) {
+		message("Leave the spawn area first!", errorMessageColour);
+		return false;
+	}
 
 	let thisVeh = false;
 	if (game.game == V_GAME_GTA_IV) {
@@ -73,7 +77,7 @@ function spawnVehicleCommand(cmdName, params) {
 	let outputText = `spawned ${(doesWordStartWithVowel(model.name)) ? "an" : "a"} ${model.name} (using /${cmdName})`;
 	outputSandboxMessage(outputText);
 	return true;
-};
+}
 addCommandHandler("veh", spawnVehicleCommand);
 addCommandHandler("vehicle", spawnVehicleCommand);
 addCommandHandler("car", spawnVehicleCommand);
@@ -4304,4 +4308,3 @@ addCommandHandler("veh_headlightscale", function (cmdName, params) {
 });
 
 // ----------------------------------------------------------------------------
-

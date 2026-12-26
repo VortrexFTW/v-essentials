@@ -72,7 +72,7 @@ function setPlayerBlip(player) {
 		colour = player.getData("v.colour");
 	}
 	let tempBlip = createBlipAttachedTo(player, 0, 2, colour);
-	player.getData("v.blip", tempBlip)
+	player.setData("v.blip", tempBlip);
 }
 
 // ----------------------------------------------------------------------------
@@ -83,6 +83,7 @@ function setClientBlip(client, colour) {
 
 // ----------------------------------------------------------------------------
 
+// IMPORTANT: Takes the players off Mafia 2's map again. Without this, they stay on it after the resource stops.
 bindEventHandler("OnResourceStop", thisResource, function (event, resource) {
 	if (typeof GAME_MAFIA_TWO != "undefined" && game.game == GAME_MAFIA_TWO) {
 		getElementsByType(ELEMENT_PLAYER).forEach(function (ped) {

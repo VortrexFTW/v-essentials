@@ -157,7 +157,18 @@ class CustomGameFile {
 // ===========================================================================
 
 class ServerObject {
-	constructor(modelId, positionX, positionY, positionZ, rotationX, rotationY, rotationZ, dimension = -1, interior = 0, streamDistance = STREAM_DISTANCE_MEDIUM) {
+	constructor(
+		modelId,
+		positionX,
+		positionY,
+		positionZ,
+		rotationX,
+		rotationY,
+		rotationZ,
+		dimension = -1,
+		interior = 0,
+		streamDistance = STREAM_DISTANCE_MEDIUM
+	) {
 		this.modelId = modelId;
 		this.position = new Vec3(positionX, positionY, positionZ);
 		this.rotation = new Vec3(degToRad(rotationX), degToRad(rotationY), degToRad(rotationZ));
@@ -172,7 +183,18 @@ class ServerObject {
 // ===========================================================================
 
 class ServerObjectGroup {
-	constructor(positionX, positionY, positionZ, rotationX, rotationY, rotationZ, objects, dimension = -1, interior = 0, streamDistance = STREAM_DISTANCE_MEDIUM) {
+	constructor(
+		positionX,
+		positionY,
+		positionZ,
+		rotationX,
+		rotationY,
+		rotationZ,
+		objects,
+		dimension = -1,
+		interior = 0,
+		streamDistance = STREAM_DISTANCE_MEDIUM
+	) {
 		this.objects = objects;
 		this.position = new Vec3(positionX, positionY, positionZ);
 		this.rotation = new Vec3(degToRad(rotationX), degToRad(rotationY), degToRad(rotationZ));
@@ -186,7 +208,25 @@ class ServerObjectGroup {
 // ===========================================================================
 
 class ServerGate {
-	constructor(name, modelId, positionX, positionY, positionZ, rotationX, rotationY, rotationZ, openPositionX, openPositionY, openPositionZ, openRotationX, openRotationY, openRotationZ, dimension = -1, interior = 0, extra = {}) {
+	constructor(
+		name,
+		modelId,
+		positionX,
+		positionY,
+		positionZ,
+		rotationX,
+		rotationY,
+		rotationZ,
+		openPositionX,
+		openPositionY,
+		openPositionZ,
+		openRotationX,
+		openRotationY,
+		openRotationZ,
+		dimension = -1,
+		interior = 0,
+		extra = {}
+	) {
 		this.object = false;
 		this.modelId = modelId;
 		this.name = name;
@@ -222,7 +262,16 @@ class ServerSyncedGate {
 // ===========================================================================
 
 class MovingGate {
-	constructor(gateObjectId, gateId, startPosition, endPosition, startRotation, endRotation, positionInterpolationRatioIncrement, rotationInterpolationRatioIncrement) {
+	constructor(
+		gateObjectId,
+		gateId,
+		startPosition,
+		endPosition,
+		startRotation,
+		endRotation,
+		positionInterpolationRatioIncrement,
+		rotationInterpolationRatioIncrement
+	) {
 		this.gateObjectId = gateObjectId;
 		this.gateId = gateId;
 		this.startPosition = startPosition;
@@ -240,6 +289,8 @@ class MovingGate {
 
 bindEventHandler("OnResourceReady", thisResource, function (event, resource) {
 	resourceReady = true;
+	// IMPORTANT: Started and ready can happen in either order, so both handlers check for the other one, and whichever is last loads
+	// the content. Without the resourceInit check, everything could be loaded twice.
 	if (resourceStarted && !resourceInit) {
 		initResource();
 	}
@@ -248,11 +299,15 @@ bindEventHandler("OnResourceReady", thisResource, function (event, resource) {
 // ===========================================================================
 
 bindEventHandler("OnResourceStart", thisResource, function (event, resource) {
+	// IMPORTANT: Other resources (v-audio, for example) look for this export to find content resources. Without it, none of this
+	// resource's sounds or images can be found.
 	exportFunction("isCustomContentResource", function () { return true; });
 
 	// Files already in the cache (unchanged since an earlier join) aren't downloaded again, so they're found from the saved list
 	if (downloadedGameFilesEnabled && typeof game.addCustomGameFile != "undefined" && fileExists(downloadedGameFilesListPath, true, false)) {
 		let filePaths = null;
+		// IMPORTANT: The list is a file on the player's computer and can be damaged. Without the try/catch, that would stop all the
+		// custom content from loading.
 		try {
 			filePaths = JSON.parse(loadTextFile(downloadedGameFilesListPath));
 		} catch (error) {
@@ -275,7 +330,10 @@ bindEventHandler("OnResourceStart", thisResource, function (event, resource) {
 
 				let filePath = filePaths[i].replace(/\\/g, "/");
 				let gameFilePath = (filePath.toLowerCase().indexOf(folder.toLowerCase()) == 0) ? filePath.substring(folder.length).replace(/\//g, "\\") : "";
-				if (gameFilePath == "" || downloadedGameFiles.some(downloadedGameFile => downloadedGameFile.customFilePath.toLowerCase() == filePath.toLowerCase())) {
+				if (
+					gameFilePath == ""
+					|| downloadedGameFiles.some(downloadedGameFile => downloadedGameFile.customFilePath.toLowerCase() == filePath.toLowerCase())
+				) {
 					listChanged = true;
 					continue;
 				}
@@ -304,6 +362,8 @@ bindEventHandler("OnResourceStop", thisResource, function (event, resource) {
 	}
 
 	if (typeof game.removeCustomGameFile != "undefined") {
+		// IMPORTANT: Puts the game's own files back. Without this, Mafia 1 keeps using the custom ones after the resource stops, also
+		// on other servers, until the game is restarted.
 		for (let i in customGameFiles) {
 			game.removeCustomGameFile(customGameFiles[i].gameFilePath, customGameFiles[i].customFilePath);
 		}
@@ -334,6 +394,8 @@ addEventHandler("OnResourceFileDownloadComplete", function (event, resource, fil
 		return false;
 	}
 
+	// IMPORTANT: Both slash styles are made the same before comparing. Without this, a downloaded file's path may not match the
+	// folder, and it's never used.
 	let folder = downloadedGameFilesFolder.replace(/\\/g, "/");
 	if (folder != "" && !folder.endsWith("/")) {
 		folder = `${folder}/`;
@@ -362,8 +424,26 @@ addEventHandler("OnResourceFileDownloadComplete", function (event, resource, fil
 
 // ===========================================================================
 
-addNetworkHandler("moveGate", function (gateObjectId, gateId, startPosition, endPosition, startRotation, endRotation, positionInterpolationRatioIncrement, rotationInterpolationRatioIncrement) {
-	movingGates.push(new MovingGate(gateObjectId, gateId, startPosition, endPosition, startRotation, endRotation, positionInterpolationRatioIncrement, rotationInterpolationRatioIncrement));
+addNetworkHandler("moveGate", function (
+	gateObjectId,
+	gateId,
+	startPosition,
+	endPosition,
+	startRotation,
+	endRotation,
+	positionInterpolationRatioIncrement,
+	rotationInterpolationRatioIncrement
+) {
+	movingGates.push(new MovingGate(
+		gateObjectId,
+		gateId,
+		startPosition,
+		endPosition,
+		startRotation,
+		endRotation,
+		positionInterpolationRatioIncrement,
+		rotationInterpolationRatioIncrement
+	));
 });
 
 // ===========================================================================
@@ -380,10 +460,14 @@ function initResource() {
 			} else {
 				customImages[i].object = drawing.loadPNG(imageFile);
 			}
+			// IMPORTANT: Closes each file after loading it. Without this, every image, texture and model file stays open until the game
+			// closes.
 			imageFile.close();
 		}
 	}
 
+	// IMPORTANT: Each of these functions only exists on some games. Without these checks, the first missing one stops everything
+	// after it from loading.
 	if (typeof game.loadTXD != "undefined") {
 		for (let i in customTextures) {
 			let textureName = `${customTextures[i].textureName}`;
@@ -407,9 +491,9 @@ function initResource() {
 
 	if (typeof game.loadCOL != "undefined") {
 		for (let i in customCollisions) {
-			let colFile = openFile(customCollision.filePath);
+			let colFile = openFile(customCollisions[i].filePath);
 			if (colFile != null) {
-				game.loadCOL(colFile, customCollision.objectId);
+				game.loadCOL(colFile, customCollisions[i].objectId);
 				colFile.close();
 			}
 		}
@@ -608,6 +692,8 @@ function loadCustomFont(fontPath, size) {
 // ===========================================================================
 
 function renderCustomWorldGraphics() {
+	// IMPORTANT: This runs every frame, also before the images are loaded. Without this check, it tries to draw images that aren't
+	// there yet.
 	if (!customWorldGraphicsReady) {
 		return false;
 	}
@@ -629,7 +715,16 @@ function renderCustomWorldGraphics() {
 			game.rwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, 1);
 			game.rwRenderStateSet(rwRENDERSTATETEXTUREADDRESS, rwTEXTUREADDRESSCLAMP);
 
-			graphics.drawQuad3D(worldGraphicsRenderings[i].points[0], worldGraphicsRenderings[i].points[1], worldGraphicsRenderings[i].points[2], worldGraphicsRenderings[i].points[3], COLOUR_WHITE, COLOUR_WHITE, COLOUR_WHITE, COLOUR_WHITE);
+			graphics.drawQuad3D(
+				worldGraphicsRenderings[i].points[0],
+				worldGraphicsRenderings[i].points[1],
+				worldGraphicsRenderings[i].points[2],
+				worldGraphicsRenderings[i].points[3],
+				COLOUR_WHITE,
+				COLOUR_WHITE,
+				COLOUR_WHITE,
+				COLOUR_WHITE
+			);
 		}
 	}
 }
@@ -641,8 +736,14 @@ function checkMovingGates() {
 		if (movingGates[i].positionInterpolateRatio <= 1.0) {
 			movingGates[i].positionInterpolateRatio = movingGates[i].positionInterpolateRatio + movingGates[i].positionInterpolationRatioIncrement;
 			movingGates[i].rotationInterpolateRatio = movingGates[i].rotationInterpolateRatio + movingGates[i].rotationInterpolationRatioIncrement;
-			getElementFromId(movingGates[i].gateObjectId).position = movingGates[i].startPosition.interpolate(movingGates[i].endPosition, movingGates[i].positionInterpolateRatio);
-			getElementFromId(movingGates[i].gateObjectId).setRotation(movingGates[i].startRotation.interpolate(movingGates[i].endRotation, movingGates[i].rotationInterpolateRatio));
+			getElementFromId(movingGates[i].gateObjectId).position = movingGates[i].startPosition.interpolate(
+				movingGates[i].endPosition,
+				movingGates[i].positionInterpolateRatio
+			);
+			getElementFromId(movingGates[i].gateObjectId).setRotation(movingGates[i].startRotation.interpolate(
+				movingGates[i].endRotation,
+				movingGates[i].rotationInterpolateRatio
+			));
 		} else {
 			movingGates[i].positionInterpolateRatio = -1.0;
 			movingGates[i].rotationInterpolateRatioIncrement = -1.0;
@@ -658,9 +759,13 @@ function checkMovingGates() {
 function createAllServerObjects() {
 	for (let i in serverObjects) {
 		serverObjects[i].index = i;
+		// IMPORTANT: The object is kept in the list so it can be found and moved later. Without this, there's no way to get to it
+		// after it's created.
 		serverObjects[i].object = game.createObject(serverObjects[i].modelId, serverObjects[i].position);
 		serverObjects[i].object.rotation = serverObjects[i].rotation;
 		serverObjects[i].object.streamInDistance = serverObjects[i].streamDistance;
+		// IMPORTANT: Has to be a bit further than the stream in distance. If they're the same, objects flicker in and out for players
+		// right at the edge.
 		serverObjects[i].object.streamOutDistance = serverObjects[i].streamDistance + 50.0;
 
 		if (serverObjects[i].interior != -1) {
@@ -679,7 +784,10 @@ function createAllServerObjects() {
 		serverObjectGroups[i].index = i;
 		for (let j in serverObjectGroups[i].objects) {
 			serverObjectGroups[i].objects[j].index = i;
-			serverObjectGroups[i].objects[j].object = game.createObject(serverObjectGroups[i].objects[j].modelId, applyOffsetToVector(serverObjectGroups[i].position, serverObjectGroups[i].objects[j].position));
+			serverObjectGroups[i].objects[j].object = game.createObject(
+				serverObjectGroups[i].objects[j].modelId,
+				applyOffsetToVector(serverObjectGroups[i].position, serverObjectGroups[i].objects[j].position)
+			);
 			serverObjectGroups[i].objects[j].object.rotation = applyOffsetToVector(serverObjectGroups[i].rotation, serverObjectGroups[i].objects[j].rotation);
 			serverObjectGroups[i].objects[j].object.streamInDistance = serverObjectGroups[i].objects[j].streamDistance;
 			serverObjectGroups[i].objects[j].object.streamOutDistance = serverObjectGroups[i].objects[j].streamDistance + 50.0;
@@ -774,7 +882,18 @@ function moveServerGate(gateId, open = true, applyToSyncedGates = true) {
 	}
 
 	serverGates[gateId].opened = open;
-	triggerNetworkEvent("moveGate", null, serverGates[gateId].object.id, gateId, startPosition, endPosition, startRotation, endRotation, serverGates[gateId].moveInterpolateIncrement, serverGates[gateId].rotateInterpolateIncrement);
+	triggerNetworkEvent(
+		"moveGate",
+		null,
+		serverGates[gateId].object.id,
+		gateId,
+		startPosition,
+		endPosition,
+		startRotation,
+		endRotation,
+		serverGates[gateId].moveInterpolateIncrement,
+		serverGates[gateId].rotateInterpolateIncrement
+	);
 
 	if (applyToSyncedGates == true) {
 		for (let i in serverSyncedGates) {

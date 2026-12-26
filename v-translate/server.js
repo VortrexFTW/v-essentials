@@ -17,10 +17,13 @@ let syntaxMessageColour = toColour(200, 200, 200, 255);
 
 // ----------------------------------------------------------------------------
 
+// NOTE: Every message that gets translated is sent to this outside service, over plain HTTP and with the config's email address.
 let translateURL = "http://api.mymemory.translated.net/get?de={3}&q={0}&langpair={1}|{2}";
 
 // ----------------------------------------------------------------------------
 
+// IMPORTANT: A language's ID is its place in this list (English is 28). Adding or removing a line in the middle changes the IDs
+// after it, including the 28 used as the default here.
 let translationLanguages = [
 	["Abkhazian", "AB"],
 	["Afar", "AA"],
@@ -181,10 +184,8 @@ let countryLanguages = {
 // ----------------------------------------------------------------------------
 
 // Translation Cache
-let cachedTranslations = new Array(translationLanguages.length);
-let cachedTranslationFrom = new Array(translationLanguages.length);
-cachedTranslationFrom.fill([]);
-cachedTranslations.fill(cachedTranslationFrom);
+// cachedTranslations[from][to] is a list of [message, translated message]. Every pair of languages needs its own list
+let cachedTranslations = translationLanguages.map(() => translationLanguages.map(() => []));
 
 // ----------------------------------------------------------------------------
 
@@ -257,6 +258,8 @@ bindEventHandler("OnResourceStop", thisResource, function (event, resource) {
 
 // ----------------------------------------------------------------------------
 
+// IMPORTANT: Returns false when nothing is found. ID 0 (Abkhazian) also counts as false in the checks that use this, so that
+// language can't be chosen.
 function getLanguageIdFromParams(params) {
 	// Search locale abbreviations first (en, es, de, etc)
 	for (let i in translationLanguages) {
@@ -330,29 +333,48 @@ function setPlayerLanguage(name, languageId) {
 
 // Calls callback(translatedText) when done. No promise: the server never runs promise callbacks (.then), so they'd never fire
 function translateMessage(messageText, translateFrom = defaultLanguageId, translateTo = defaultLanguageId, callback) {
+	// IMPORTANT: Skips the web request when there's nothing to translate. Without this, every message is sent to the service, which
+	// quickly reaches its daily limit.
 	if (translateFrom == translateTo) {
 		callback(messageText);
 		return;
 	}
 
-	for (let i in cachedTranslations[translateFrom][translateTo]) {
-		if (cachedTranslations[translateFrom][translateTo][0] == messageText) {
-			console.log(`[${thisResource.name}]: Using existing translation for ${translationLanguages[translateFrom][0]} to ${translationLanguages[translateTo][0]} - (${messageText}), (${cachedTranslations[translateFrom][translateTo][1]})`);
-			callback(cachedTranslations[translateFrom][translateTo][1]);
-			return;
-		}
+	let cachedTranslation = cachedTranslations[translateFrom][translateTo].find(cached => cached[0] == messageText);
+	if (cachedTranslation != null) {
+		console.log(`[${thisResource.name}]: Using existing translation for ${translationLanguages[translateFrom][0]} to ${translationLanguages[translateTo][0]} - (${messageText}), (${cachedTranslation[1]})`);
+		callback(cachedTranslation[1]);
+		return;
 	}
 
-	let thisTranslationURL = translateURL.format(encodeURI(messageText), translationLanguages[translateFrom][1], translationLanguages[translateTo][1], scriptConfig.emailAddress);
+	let thisTranslationURL = translateURL.format(
+		// IMPORTANT: Makes the message safe to put in a web address. Without this, spaces and special characters break the request.
+		encodeURI(messageText),
+		translationLanguages[translateFrom][1],
+		translationLanguages[translateTo][1],
+		scriptConfig.emailAddress
+	);
 	httpGet(
 		thisTranslationURL,
 		"",
 		function (data) {
 			data = ab2str(data);
 			//tdata = data.substr(0, data.lastIndexOf("}")+1);
-			let translationData = JSON.parse(data);
-			cachedTranslations[translateFrom][translateTo].push([messageText, translationData.responseData.translatedText]);
-			callback(translationData.responseData.translatedText);
+			let translatedText = null;
+			try {
+				translatedText = JSON.parse(data).responseData.translatedText;
+			} catch (error) {
+				console.warn(`[${thisResource.name}]: The translation service sent something that isn't a translation: ${error.message}`);
+			}
+
+			// IMPORTANT: Without this, the message is never shown when it can't be translated.
+			if (!translatedText) {
+				callback(messageText);
+				return;
+			}
+
+			cachedTranslations[translateFrom][translateTo].push([messageText, translatedText]);
+			callback(translatedText);
 		},
 		function (data) {
 		}
@@ -367,7 +389,7 @@ String.prototype.format = function () {
 		a = a.replace("{" + String(i) + "}", arguments[i]);
 	}
 	return a;
-}
+};
 
 // ----------------------------------------------------------------------------
 
