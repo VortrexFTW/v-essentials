@@ -1,3 +1,8 @@
+/**
+ * @file ped.js — Changes to peds are made by setting element data (v.* keys), which v-fixes applies on e...
+ * @side server
+ */
+
 // ----------------------------------------------------------------------------
 
 // Changes to peds are made by setting element data (v.* keys), which v-fixes applies on every client, both when it's

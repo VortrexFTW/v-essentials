@@ -1,3 +1,8 @@
+/**
+ * @file vehicle.js — Changes to vehicles are made by setting element data (v.* keys), which v-fixes applies ...
+ * @side server
+ */
+
 // ----------------------------------------------------------------------------
 
 // Changes to vehicles are made by setting element data (v.* keys), which v-fixes applies on every client, both when

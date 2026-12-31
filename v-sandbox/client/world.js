@@ -1,3 +1,8 @@
+/**
+ * @file world.js
+ * @side client
+ */
+
 ﻿// ----------------------------------------------------------------------------
 
 addCommandHandler("time", function (command, params) {

@@ -1,3 +1,10 @@
+/**
+ * @file client.js
+ * @side client
+ * @classes CustomSound, CustomImage, CustomDefaultFont, CustomFont, RemovedWorldObject, CustomModel
+ * @see symbols/v-extracontent-client.md for symbol and line-range map
+ */
+
 "use strict";
 
 // ===========================================================================

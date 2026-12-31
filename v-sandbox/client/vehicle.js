@@ -1,3 +1,9 @@
+/**
+ * @file vehicle.js
+ * @side client
+ * @see symbols/v-sandbox-client-vehicle.md for symbol and line-range map
+ */
+
 "use strict";
 
 let lastVehicleSpawn = 0;

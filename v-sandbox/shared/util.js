@@ -1,3 +1,10 @@
+/**
+ * @file util.js
+ * @side shared
+ * @classes VehicleType, SkinType, WeaponType
+ * @see symbols/v-sandbox-shared-util.md for symbol and line-range map
+ */
+
 "use strict";
 
 // ----------------------------------------------------------------------------

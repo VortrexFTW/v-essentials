@@ -1,3 +1,9 @@
+/**
+ * @file shared.js
+ * @side shared
+ * @see symbols/v-spawn-shared.md for symbol and line-range map
+ */
+
 // ----------------------------------------------------------------------------
 
 // Games

@@ -1,3 +1,8 @@
+/**
+ * @file server.js — IMPORTANT: Registers the two custom events. Without these, the triggerEvent calls below...
+ * @side server
+ */
+
 "use strict";
 
 // ----------------------------------------------------------------------------
