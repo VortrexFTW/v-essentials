@@ -1,3 +1,9 @@
+/**
+ * @file player.js
+ * @side client
+ * @see symbols/v-sandbox-client-player.md for symbol and line-range map
+ */
+
 // ----------------------------------------------------------------------------
 
 let godMode = false;

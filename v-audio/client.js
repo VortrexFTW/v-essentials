@@ -1,3 +1,9 @@
+/**
+ * @file client.js
+ * @side client
+ * @see symbols/v-audio-client.md for symbol and line-range map
+ */
+
 "use strict";
 
 // ===========================================================================

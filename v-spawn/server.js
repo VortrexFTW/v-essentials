@@ -1,3 +1,9 @@
+/**
+ * @file server.js
+ * @side server
+ * @see symbols/v-spawn-server.md for symbol and line-range map
+ */
+
 "use strict";
 
 let scriptConfig = {};

@@ -1,3 +1,9 @@
+/**
+ * @file server.js
+ * @side server
+ * @see symbols/v-chat-server.md for symbol and line-range map
+ */
+
 "use strict";
 
 // ----------------------------------------------------------------------------

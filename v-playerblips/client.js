@@ -1,3 +1,8 @@
+/**
+ * @file client.js — Mafia 2 has no blip elements, so other players go on the game's own map instead (the ga...
+ * @side client
+ */
+
 "use strict";
 
 // ----------------------------------------------------------------------------

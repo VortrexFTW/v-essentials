@@ -1,3 +1,10 @@
+/**
+ * @file server.js
+ * @side server
+ * @classes WeatherData
+ * @see symbols/v-weather-server.md for symbol and line-range map
+ */
+
 "use strict";
 
 // ----------------------------------------------------------------------------

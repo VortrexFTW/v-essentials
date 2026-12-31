@@ -1,3 +1,9 @@
+/**
+ * @file client.js
+ * @side client
+ * @see symbols/mousecam-client.md for symbol and line-range map
+ */
+
 // Games
 const V_GAME_GTA_III = 1;
 const V_GAME_GTA_VC = 2;

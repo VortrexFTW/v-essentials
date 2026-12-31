@@ -1,3 +1,9 @@
+/**
+ * @file ped.js
+ * @side client
+ * @see symbols/v-sandbox-client-ped.md for symbol and line-range map
+ */
+
 // ----------------------------------------------------------------------------
 
 if (customCiviliansEnabled[game.game]) {

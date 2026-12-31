@@ -1,3 +1,8 @@
+/**
+ * @file world.js
+ * @side server
+ */
+
 // ----------------------------------------------------------------------------
 
 addNetworkHandler(`sb.w.garage`, function (client, garageId, state) {
