@@ -67,6 +67,14 @@ let carryCheckInterval = 500; // ms
 
 let appliedCarry = {}; // Ped ID -> the v.carry value last applied to it, as JSON
 
+// Mafia 1 (MafiaC) items held in one hand (v.handItem). This only links a model to the ped's hand bone, so nothing about how
+// they move changes. It needs a client with the frame functions (game.createModel and ped.getBoneFrame), older ones show nothing
+let handItemEnabled = true;
+let handItemBoneName = "r_hand";
+let handItemCheckInterval = 500; // ms
+
+let handItemFrames = {}; // Ped ID -> { json, pedModel, frame }
+
 // Vehicle wheel/door counts, for v.wheelStatus and v.doorStatus with an id of -1 (all of them)
 let vehicleWheelCount = 8;
 let vehicleDoorCount = 6;
@@ -674,6 +682,7 @@ const syncedElementDataKeys = {
 		"v.bodyPartLower",
 		"v.bodyPropHat",
 		"v.carry",
+		"v.handItem",
 		"v.bleeding",
 		"v.weapon",
 		"v.wander",
@@ -904,8 +913,8 @@ function applyElementData(element, key, value) {
 // ===========================================================================
 
 function applyPedData(ped, key, value) {
-	// Only v.wander and v.carry do anything with an empty value
-	if (value == null && key != "v.wander" && key != "v.carry") {
+	// Only v.wander, v.carry and v.handItem do anything with an empty value
+	if (value == null && key != "v.wander" && key != "v.carry" && key != "v.handItem") {
 		return;
 	}
 
@@ -1024,6 +1033,11 @@ function applyPedData(ped, key, value) {
 				// Usually "human not spawned" right after streaming in
 				delete appliedCarry[ped.id];
 			}
+			break;
+
+		// Mafia 1 (MafiaC): [model, position x, y, z, rotation x, y, z], relative to the hand bone. Null takes it away
+		case "v.handItem":
+			applyHandItem(ped, value);
 			break;
 
 		case "v.stayInSamePlace":
@@ -1327,6 +1341,99 @@ if (game.game == V_GAME_MAFIA_ONE && carryCheckEnabled) {
 
 // ===========================================================================
 
+function isHandItemSupported() {
+	return game.game == V_GAME_MAFIA_ONE && handItemEnabled && typeof game.createModel == "function"
+		&& localPlayer != null && typeof localPlayer.getBoneFrame == "function";
+}
+
+// ===========================================================================
+
+function removeHandItem(pedId) {
+	let state = handItemFrames[pedId];
+	if (state == null) {
+		return;
+	}
+
+	delete handItemFrames[pedId];
+	try {
+		if (state.frame.exists) {
+			state.frame.destroy();
+		}
+	} catch (error) {
+		// Already gone with the map
+	}
+}
+
+// ===========================================================================
+
+function applyHandItem(ped, value) {
+	if (!isHandItemSupported()) {
+		return;
+	}
+
+	try {
+		if (value == null || ped.health <= 0) {
+			removeHandItem(ped.id);
+			return;
+		}
+
+		// Kept unless it's been lost, which happens when the ped's model is recreated (stream in, respawn, skin change)
+		let json = JSON.stringify(value);
+		let state = handItemFrames[ped.id];
+		if (state != null && state.json == json && state.pedModel == ped.modelIndex && state.frame.exists && state.frame.parentFrame != null) {
+			return;
+		}
+
+		removeHandItem(ped.id);
+
+		let bone = ped.getBoneFrame(handItemBoneName);
+		if (bone == null) {
+			return;
+		}
+
+		let frame = game.createModel(value[0], new Vec3(value[1], value[2], value[3]), bone);
+		frame.localPosition = new Vec3(value[1], value[2], value[3]);
+		frame.localRotation = new Vec3(value[4], value[5], value[6]);
+		handItemFrames[ped.id] = { json: json, pedModel: ped.modelIndex, frame: frame };
+	} catch (error) {
+		// Usually the ped not being spawned yet. The check interval tries again
+		removeHandItem(ped.id);
+	}
+}
+
+// ===========================================================================
+
+if (game.game == V_GAME_MAFIA_ONE && handItemEnabled) {
+	setInterval(function () {
+		if (!isHandItemSupported()) {
+			return;
+		}
+
+		let peds = getElementsByType(ELEMENT_PED);
+		let pedIds = peds.map(ped => ped.id);
+		getElementsByType(ELEMENT_PLAYER).forEach(player => {
+			if (pedIds.indexOf(player.id) == -1) {
+				peds.push(player);
+			}
+		});
+
+		peds.forEach(ped => {
+			let value = ped.getData("v.handItem");
+			if (value != null || handItemFrames[ped.id] != null) {
+				applyHandItem(ped, value);
+			}
+		});
+	}, handItemCheckInterval);
+
+	addEventHandler("OnResourceStop", function (event, resource) {
+		if (resource == thisResource) {
+			Object.keys(handItemFrames).forEach(removeHandItem);
+		}
+	});
+}
+
+// ===========================================================================
+
 function applyVehicleData(vehicle, key, value) {
 	// Only v.tow does anything with an empty value
 	if (value == null && key != "v.tow") {
@@ -1393,6 +1500,7 @@ function applyVehicleData(vehicle, key, value) {
 			break;
 
 		case "v.locked":
+			// To-do: The status shouldn't be 2 for games other than GTA IV
 			if (game.game <= V_GAME_GTA_SA) {
 				let lockStatus = (value == 2) ? false : value;
 				vehicle.locked = (typeof lockStatus == "number") ? !!lockStatus : lockStatus;
@@ -1400,6 +1508,8 @@ function applyVehicleData(vehicle, key, value) {
 				vehicle.lockedStatus = (value == true) ? 2 : 1;
 			} else if (typeof vehicle.locked != "undefined") {
 				vehicle.locked = !!value;
+			} else if(game.game == V_GAME_MAFIA_ONE) {
+				natives.doorLock(vehicle, value);
 			}
 			break;
 
@@ -1808,6 +1918,7 @@ addEventHandler("OnElementStreamOut", function (event, element) {
 		// and the lists keep growing.
 		delete reportedVehicleState[element.id];
 		delete appliedCarry[element.id];
+		removeHandItem(element.id);
 		delete appliedObjectScaleZ[element.id];
 		delete vehicleCruiseControlState[element.id];
 		delete vehicleDefaultHeadlightScale[element.id];

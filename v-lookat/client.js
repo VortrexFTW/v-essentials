@@ -182,7 +182,8 @@ function processMafiaOneHeadLook(ped, look, step) {
 		return false;
 	}
 
-	ped.setHeadLook(look.yaw * mafiaOneHeadYawSign, look.pitch * mafiaOneHeadPitchSign);
+	// The look is kept in degrees, setHeadLook takes radians
+	ped.setHeadLook(look.yaw * mafiaOneHeadYawSign * (Math.PI / 180.0), look.pitch * mafiaOneHeadPitchSign * (Math.PI / 180.0));
 	return true;
 }
 

@@ -7,4 +7,6 @@
 	<script src="client.js" type="client" language="javascript" />
 
 	<file type="client" src="cursor.png" />
+	<file type="client" src="cursor-text.png" />
+	<file type="client" src="cursor-pointer.png" />
 </meta>
