@@ -1,6 +1,6 @@
 # v-essentials — File & Symbol Index
 
-Total JS lines: 33,139 across 62 files.
+Total JS lines: 33,413 across 62 files.
 Read only the linked symbol map in `symbols/` and then the exact line range you need.
 
 ## Source Files

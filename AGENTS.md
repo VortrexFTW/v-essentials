@@ -23,3 +23,4 @@ Collection of 31 core GTAC/MafiaC utility resources (chat, admin, fixes, spawn, 
 3. Read only the relevant function/handler range plus top-of-file config globals.
 4. If adding a new script file, register it in that sub-resource's `meta.xml`.
 5. Verify syntax with `node --check <file>` (and keep SpiderMonkey 60 compatibility).
+- `INDEX.md` and `symbols/` auto-refresh on git commit via `.githooks/pre-commit` and `tools/update-ai-index.py`.

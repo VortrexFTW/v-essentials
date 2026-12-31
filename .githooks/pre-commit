@@ -1,0 +1,14 @@
+#!/bin/sh
+# Auto-refresh INDEX.md and symbol maps when JS or meta.xml files are staged.
+ROOT="$(git rev-parse --show-toplevel)" || exit 0
+if ! git diff --cached --name-only --diff-filter=ACMRD | grep -qE '(\.js$|meta\.xml$)'; then
+	exit 0
+fi
+if [ -f "$ROOT/tools/update-ai-index.py" ] && command -v python3 >/dev/null 2>&1; then
+	python3 "$ROOT/tools/update-ai-index.py" "$ROOT" --index "INDEX.md" --symbols-dir "symbols" >/dev/null || exit 1
+	git add -A -- "INDEX.md" 2>/dev/null || true
+	if [ -d "$ROOT/symbols" ]; then
+		git add -A -- "symbols" 2>/dev/null || true
+	fi
+fi
+exit 0
