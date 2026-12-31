@@ -1,6 +1,6 @@
-# v-essentials — File & Symbol Index
+# [v-essentials] — File & Symbol Index
 
-Total JS lines: 33,413 across 62 files.
+Total JS lines: 33,578 across 62 files.
 Read only the linked symbol map in `symbols/` and then the exact line range you need.
 
 ## Source Files
@@ -17,10 +17,10 @@ Read only the linked symbol map in `symbols/` and then the exact line range you 
 | `v-audio/server.js` | server | 22 | script |
 | `v-chat/client.js` | client | 130 | 4 fn |
 | `v-chat/server.js` | server | 996 | [symbols](symbols/v-chat-server.md) |
-| `v-cursor/client.js` | client | 28 | script |
+| `v-cursor/client.js` | client | 81 | Cursor types. "hotspot" is the pixel of the image that sits on the mouse position |
 | `v-deathmessages/server.js` | server | 233 | script |
 | `v-extracontent/client.js` | client | 922 | [symbols](symbols/v-extracontent-client.md) |
-| `v-fixes/client.js` | client | 1,991 | [symbols](symbols/v-fixes-client.md) |
+| `v-fixes/client.js` | client | 2,102 | [symbols](symbols/v-fixes-client.md) |
 | `v-fixes/server.js` | server | 502 | script |
 | `v-help/client.js` | client | 174 | 1 fn |
 | `v-hudtoggle/client.js` | client | 163 | 4 fn |
@@ -28,7 +28,7 @@ Read only the linked symbol map in `symbols/` and then the exact line range you 
 | `v-interiors/client.js` | client | 183 | 1 fn |
 | `v-joinquit/server.js` | server | 99 | script |
 | `v-logo/client.js` | client | 45 | 1 fn |
-| `v-lookat/client.js` | client | 290 | [symbols](symbols/v-lookat-client.md) |
+| `v-lookat/client.js` | client | 291 | [symbols](symbols/v-lookat-client.md) |
 | `v-lookat/server.js` | server | 39 | script |
 | `v-nametags/client.js` | client | 257 | [symbols](symbols/v-nametags-client.md) |
 | `v-nametags/server.js` | server | 45 | script |
